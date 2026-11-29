@@ -7,6 +7,7 @@ import {
   getTableColumns,
   gte,
   inArray,
+  isNotNull,
   isNull,
   sql,
 } from 'drizzle-orm';
@@ -34,6 +35,7 @@ import { renderInvoicePdf } from '@/lib/invoices/pdf';
 import type { BlobContent, BlobStore } from '@/lib/storage/blob-store';
 import type { GenerateInvoiceInput } from '@/lib/validators/invoices';
 import type { SettingsService } from './settings';
+import { qualified } from './sql';
 
 const FIRST_INVOICE_NUMBER = 1042;
 
@@ -43,18 +45,18 @@ const { pathname: _pathname, ownerId: _ownerId, ...publicColumns } =
 
 const lineItemCount = sql<number>`(
   select count(*) from ${invoiceLineItems}
-  where ${invoiceLineItems.invoiceId} = ${invoices.id}
+  where ${qualified(invoiceLineItems.invoiceId)} = ${qualified(invoices.id)}
 )`.mapWith(Number);
 
 const productProfitCents = sql<number>`coalesce((
-  select sum(${invoiceLineItems.amountCents} - coalesce(${invoiceLineItems.costCents}, 0))
+  select sum(${qualified(invoiceLineItems.amountCents)} - coalesce(${qualified(invoiceLineItems.costCents)}, 0))
   from ${invoiceLineItems}
-  where ${invoiceLineItems.invoiceId} = ${invoices.id} and ${invoiceLineItems.kind} = 'furniture'
+  where ${qualified(invoiceLineItems.invoiceId)} = ${qualified(invoices.id)} and ${qualified(invoiceLineItems.kind)} = 'furniture'
 ), 0)`.mapWith(Number);
 
 const feesCents = sql<number>`coalesce((
-  select sum(${invoiceLineItems.amountCents}) from ${invoiceLineItems}
-  where ${invoiceLineItems.invoiceId} = ${invoices.id} and ${invoiceLineItems.kind} <> 'furniture'
+  select sum(${qualified(invoiceLineItems.amountCents)}) from ${invoiceLineItems}
+  where ${qualified(invoiceLineItems.invoiceId)} = ${qualified(invoices.id)} and ${qualified(invoiceLineItems.kind)} <> 'furniture'
 ), 0)`.mapWith(Number);
 
 export class InvoiceService {
@@ -283,6 +285,42 @@ export class InvoiceService {
       .update(invoices)
       .set({ paidAt, sentAt: sql`coalesce(${invoices.sentAt}, ${paidAt})` })
       .where(and(this.isOwned(id), isNull(invoices.paidAt)))
+      .returning({ id: invoices.id });
+    if (updated.length > 0) return;
+
+    const [invoice] = await this.findState(id);
+    if (!invoice) throw new AppError('Invoice not found', 404);
+  }
+
+  /** Reverses `markSent`: back to not sent, with no due date. */
+  async markUnsent(id: string): Promise<void> {
+    const updated = await db
+      .update(invoices)
+      .set({ sentAt: null, dueAt: null })
+      .where(and(this.isOwned(id), isNotNull(invoices.sentAt), isNull(invoices.paidAt)))
+      .returning({ id: invoices.id });
+    if (updated.length > 0) return;
+
+    const [invoice] = await this.findState(id);
+    if (!invoice) throw new AppError('Invoice not found', 404);
+    if (invoice.paidAt) {
+      throw new AppError('Mark the invoice unpaid before marking it not sent', 409);
+    }
+  }
+
+  /**
+   * Reverses `markPaid`. The invoice stays sent; one that was paid without
+   * being sent gets the due date it would have had, counted from that day.
+   */
+  async markUnpaid(id: string): Promise<void> {
+    const { paymentTermsDays } = await this.settings.get();
+    const updated = await db
+      .update(invoices)
+      .set({
+        paidAt: null,
+        dueAt: sql`coalesce(${invoices.dueAt}, ${invoices.sentAt} + make_interval(days => ${paymentTermsDays}))`,
+      })
+      .where(and(this.isOwned(id), isNotNull(invoices.paidAt)))
       .returning({ id: invoices.id });
     if (updated.length > 0) return;
 

@@ -3,7 +3,12 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Download, Mail } from 'lucide-react';
-import { markInvoicePaid, markInvoiceSent } from '@/lib/actions/invoices';
+import {
+  markInvoicePaid,
+  markInvoiceSent,
+  markInvoiceUnpaid,
+  markInvoiceUnsent,
+} from '@/lib/actions/invoices';
 import { useAction } from '@/lib/actions/use-action';
 import { BILLABLE_KIND_LABELS } from '@/lib/domain/billing';
 import { formatDate } from '@/lib/domain/dates';
@@ -27,16 +32,28 @@ import { useInvoiceHandoff } from './useInvoiceHandoff';
 
 const CONFIRMATIONS = {
   sent: {
-    description: 'This sets the due date and cannot be undone.',
+    description: 'This sets the due date. You can reverse it from the invoice.',
     label: 'Mark sent',
     tone: 'default',
     action: markInvoiceSent,
   },
   paid: {
-    description: 'This cannot be undone.',
+    description: 'It moves into Earnings. You can reverse this from the invoice.',
     label: 'Mark paid',
     tone: 'success',
     action: markInvoicePaid,
+  },
+  unsent: {
+    description: 'It goes back to not sent and loses its due date.',
+    label: 'Mark not sent',
+    tone: 'default',
+    action: markInvoiceUnsent,
+  },
+  unpaid: {
+    description: 'It leaves Earnings and counts as awaiting payment again.',
+    label: 'Mark unpaid',
+    tone: 'default',
+    action: markInvoiceUnpaid,
   },
 } as const;
 
@@ -53,6 +70,14 @@ const NEXT_STEP: Record<InvoiceStatus, Confirmation | null> = {
   Sent: 'paid',
   Overdue: 'paid',
   Paid: null,
+};
+
+/** The step that undoes the last one, for a mis-tap noticed later. */
+const PREVIOUS_STEP: Record<InvoiceStatus, Confirmation | null> = {
+  Issued: null,
+  Sent: 'unsent',
+  Overdue: 'unsent',
+  Paid: 'unpaid',
 };
 
 function statusLine(invoice: InvoiceDetail, status: InvoiceStatus): string {
@@ -90,6 +115,7 @@ export function InvoiceDetailView({
   const status = getInvoiceStatus(invoice);
   const number = formatInvoiceNumber(invoice.number);
   const nextStep = NEXT_STEP[status];
+  const previousStep = PREVIOUS_STEP[status];
   const confirmation = confirming && CONFIRMATIONS[confirming.step];
   const canEmail = status !== 'Paid';
 
@@ -155,6 +181,16 @@ export function InvoiceDetailView({
                 )}
                 {statusLine(invoice, status)}
               </span>
+              {previousStep && (
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => setConfirming({ step: previousStep })}
+                  className="block min-h-8 w-full text-right underline underline-offset-3"
+                >
+                  {CONFIRMATIONS[previousStep].label}
+                </button>
+              )}
             </>
           }
           totalCents={invoice.totalCents}

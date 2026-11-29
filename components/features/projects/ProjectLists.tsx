@@ -11,7 +11,11 @@ import {
   FURNITURE_STATUS_LABELS,
   type FurnitureStatus,
 } from '@/lib/domain/furniture';
-import { formatInvoiceNumber, getInvoiceStatus } from '@/lib/domain/invoices';
+import {
+  formatInvoiceNumber,
+  getInvoiceStatus,
+  INVOICE_STATUS_LABELS,
+} from '@/lib/domain/invoices';
 import { formatMoney } from '@/lib/domain/money';
 import { furnitureBilledCents } from '@/lib/domain/pricing';
 import type { InvoiceListItem, ProjectDetail } from '@/lib/domain/types';
@@ -211,7 +215,7 @@ export function InvoiceList({
                 {status === 'Overdue' && (
                   <i className="size-2 rounded-full bg-destructive" aria-hidden="true" />
                 )}
-                {status}
+                {INVOICE_STATUS_LABELS[status]}
               </span>
               <Chevron />
             </Link>

@@ -124,7 +124,7 @@ function ClientsIllustration() {
           </span>
           <span className="text-sm tabular-nums">
             {cents > 0 ? formatMoneyWhole(cents) : (
-              <span className="text-xs text-muted-foreground">Settled</span>
+              <span className="text-xs text-muted-foreground">All paid</span>
             )}
           </span>
         </div>
