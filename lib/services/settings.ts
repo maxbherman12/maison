@@ -1,5 +1,5 @@
 import 'server-only';
-import { eq, getTableColumns } from 'drizzle-orm';
+import { eq, getTableColumns, isNull } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { user } from '@/lib/db/auth-schema';
 import { accountSettings } from '@/lib/db/schema';
@@ -8,8 +8,12 @@ import { DEFAULT_SETTINGS } from '@/lib/domain/settings';
 import type { AccountSettings } from '@/lib/domain/types';
 import type { SettingsInput } from '@/lib/validators/settings';
 
-const { ownerId: _ownerId, updatedAt: _updatedAt, ...publicColumns } =
-  getTableColumns(accountSettings);
+const {
+  ownerId: _ownerId,
+  updatedAt: _updatedAt,
+  guideSeenAt: _guideSeenAt,
+  ...publicColumns
+} = getTableColumns(accountSettings);
 
 export class SettingsService {
   constructor(private readonly ownerId: string) {}
@@ -42,6 +46,28 @@ export class SettingsService {
       .onConflictDoUpdate({
         target: accountSettings.ownerId,
         set: { invoiceStyle },
+      });
+  }
+
+  /** Whether the designer has closed the first-run guide. */
+  async hasSeenGuide(): Promise<boolean> {
+    const [row] = await db
+      .select({ guideSeenAt: accountSettings.guideSeenAt })
+      .from(accountSettings)
+      .where(eq(accountSettings.ownerId, this.ownerId))
+      .limit(1);
+    return Boolean(row?.guideSeenAt);
+  }
+
+  /** Records the first time the guide was closed. Later calls keep that time. */
+  async markGuideSeen(): Promise<void> {
+    await db
+      .insert(accountSettings)
+      .values({ ownerId: this.ownerId, guideSeenAt: new Date() })
+      .onConflictDoUpdate({
+        target: accountSettings.ownerId,
+        set: { guideSeenAt: new Date() },
+        setWhere: isNull(accountSettings.guideSeenAt),
       });
   }
 }

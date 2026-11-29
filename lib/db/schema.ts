@@ -46,6 +46,8 @@ export const accountSettings = pgTable(
     invoiceStyle: invoiceStyle('invoice_style').notNull().default('gallery'),
     paymentTermsDays: integer('payment_terms_days').notNull().default(14),
     paymentNote: text('payment_note').notNull().default(''),
+    // When the designer first closed the "How Maison works" guide.
+    guideSeenAt: timestamptz('guide_seen_at'),
     updatedAt: timestamptz('updated_at')
       .notNull()
       .defaultNow()

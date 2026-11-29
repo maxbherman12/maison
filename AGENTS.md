@@ -69,7 +69,7 @@ No test, lint, or format scripts exist.
 - `lib/db/client.ts` caps the `pg` pool at 5 connections per instance and attaches it to the Vercel runtime lifecycle (`attachDatabasePool`). The pool is cached on `globalThis` in development.
 - `lib/services/index.ts` — `getServices()` is the single authenticated entry point and redirects to sign-in without a session. The factory behind it is private, so an owner id can only come from the session.
 - Services (`ProjectService`, `ChargeService`, `FurnitureService`, `InvoiceService`, `SettingsService`) take `ownerId` in the constructor. Writes to charges and furniture are one statement scoped by the `ownedProjectIds` subquery in `lib/services/scope.ts`. Throw `AppError` for every expected failure.
-- `account_settings` holds one optional row per account (business details, invoice style, payment terms, payment note, default hourly rate). `SettingsService.get()` falls back to `DEFAULT_SETTINGS` in `lib/domain/settings.ts`; writes upsert. The profile name lives in `users.name` and is saved with the settings.
+- `account_settings` holds one optional row per account (business details, invoice style, payment terms, payment note, default hourly rate). `SettingsService.get()` falls back to `DEFAULT_SETTINGS` in `lib/domain/settings.ts`; writes upsert. The profile name lives in `users.name` and is saved with the settings. It also holds `guide_seen_at` (see Guide), which stays out of `AccountSettings`.
 - `lib/actions/*` — each action takes `unknown`, parses with a Zod schema, and runs inside `runAction`, which maps `AppError`/`ZodError` to `{ ok: false, error }`, hides anything unexpected, and revalidates the app.
 - `lib/validators/*` — one schema per form, used by the browser resolver (`raw: true`) and the action. Numeric inputs are strings; the dollars-to-cents transform runs only in the action's parse.
 
@@ -145,6 +145,12 @@ No test, lint, or format scripts exist.
 - Invoice numbers are integers per account, displayed with `formatInvoiceNumber`.
 - Invoice status is derived from `sent_at`, `due_at`, and `paid_at`. `due_at` is `sent_at` plus the account's `payment_terms_days`.
 - Each invoice snapshots its look and sender (`style`, `from_name`, `from_details`, `payment_note`) at generation, so settings changes only affect new invoices. Invoice styles are token sets in `lib/domain/invoice-styles.ts`, read by `InvoiceDocument`, the settings preview, and the PDF; add a style by adding an entry there.
+
+## Guide
+
+- "How Maison works" is a paged walkthrough in `components/features/guide/`. Steps live in `GUIDE_STEPS` (`guide-steps.tsx`), each with a static illustration built from app tokens; add a step by adding an entry, and keep each body short enough to fit a phone.
+- `GuideProvider` in `app/(app)/layout.tsx` opens it automatically while `account_settings.guide_seen_at` is null, and closing that automatic opening calls `markGuideSeen`. Never while impersonating. Accounts that existed before the guide shipped were backfilled as seen.
+- `useGuide().openGuide()` reopens it at any time: the account menu's **How Maison works** item and the empty client list use it.
 
 ## Lists
 

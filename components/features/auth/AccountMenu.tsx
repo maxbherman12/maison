@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { LayoutDashboard, LogOut, Settings, UserRound } from 'lucide-react';
+import { CircleHelp, LayoutDashboard, LogOut, Settings, UserRound } from 'lucide-react';
 import { authClient } from '@/lib/auth/client';
 import { useClientSession } from '@/lib/auth/session-provider';
+import { useGuide } from '@/components/features/guide/GuideProvider';
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
 import {
@@ -24,6 +25,7 @@ import {
 export function AccountMenu({ className }: { className?: string }) {
   const router = useRouter();
   const { isAdmin, isImpersonating } = useClientSession();
+  const { openGuide } = useGuide();
 
   async function handleSignOut() {
     await authClient.signOut();
@@ -46,6 +48,11 @@ export function AccountMenu({ className }: { className?: string }) {
       </DropdownMenuTrigger>
 
       <DropdownMenuContent>
+        <DropdownMenuItem onClick={openGuide}>
+          <CircleHelp aria-hidden="true" />
+          How Maison works
+        </DropdownMenuItem>
+
         <DropdownMenuLinkItem
           href="/settings"
           render={<Link href="/settings" />}
