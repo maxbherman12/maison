@@ -6,10 +6,11 @@ import { ChevronLeft, Pencil } from 'lucide-react';
 import { buildBillableItems, totalCents } from '@/lib/domain/billing';
 import { formatMoneyWhole } from '@/lib/domain/money';
 import { paintStyle } from '@/lib/domain/paints';
+import { invoiceBalance, projectStanding } from '@/lib/domain/standing';
 import type { InvoiceListItem, ProjectDetail } from '@/lib/domain/types';
 import { cn } from '@/lib/utils';
 import { AccountMenu } from '@/components/features/auth/AccountMenu';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { FurnitureList, InvoiceList, TimeList } from './ProjectLists';
 
@@ -41,28 +42,37 @@ export function ProjectOverview({
     </Link>
   );
 
-  const actions = (outline: 'outline' | 'onPaintOutline', solid: 'default' | 'onPaint') => (
-    <>
-      <Link
-        href={`${base}/log`}
-        className={buttonVariants({ variant: outline, size: 'xl' })}
-      >
-        Log
-      </Link>
-      {outstanding > 0 ? (
+  const standing = projectStanding({
+    outstandingCents: outstanding,
+    ...invoiceBalance(invoices),
+  });
+
+  // With nothing to invoice, adding work is the only next step, so it is the
+  // one solid button instead of sitting beside a disabled Invoice.
+  const actions = (outline: 'outline' | 'onPaintOutline', solid: 'default' | 'onPaint') =>
+    outstanding > 0 ? (
+      <>
+        <Link
+          href={`${base}/log`}
+          className={buttonVariants({ variant: outline, size: 'xl' })}
+        >
+          Log
+        </Link>
         <Link
           href={`${base}/invoices/new`}
           className={buttonVariants({ variant: solid, size: 'xl' })}
         >
           Invoice
         </Link>
-      ) : (
-        <Button variant={solid} size="xl" disabled>
-          Invoice
-        </Button>
-      )}
-    </>
-  );
+      </>
+    ) : (
+      <Link
+        href={`${base}/log`}
+        className={buttonVariants({ variant: solid, size: 'xl' })}
+      >
+        Log
+      </Link>
+    );
 
   return (
     <div style={paintStyle(project.paint)} className="flex min-h-0 flex-1 flex-col">
@@ -98,10 +108,23 @@ export function ProjectOverview({
         </p>
 
         <div className="text-right md:col-start-2 md:row-span-2 md:row-start-1">
-          <p className="font-serif text-name tabular-nums md:text-amount max-md:leading-none">
-            {formatMoneyWhole(outstanding)}
-          </p>
-          <p className="text-label opacity-85">ready to invoice</p>
+          {standing.kind === 'paid' ? (
+            <p className="font-serif text-name max-md:leading-none">{standing.label}</p>
+          ) : (
+            <>
+              <p className="font-serif text-name tabular-nums md:text-amount max-md:leading-none">
+                {formatMoneyWhole(standing.amountCents)}
+              </p>
+              <p className="text-label opacity-85">
+                {standing.label}
+                {standing.kind === 'awaiting' && standing.overdueCents > 0 && (
+                  <b className="font-medium">
+                    {' '}· {formatMoneyWhole(standing.overdueCents)} overdue
+                  </b>
+                )}
+              </p>
+            </>
+          )}
           <div className="hidden gap-2 pt-3 md:flex md:w-64">
             {actions('onPaintOutline', 'onPaint')}
           </div>

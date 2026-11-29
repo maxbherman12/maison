@@ -20,3 +20,11 @@ export async function markInvoiceSent(id: unknown): Promise<ActionResult> {
 export async function markInvoicePaid(id: unknown): Promise<ActionResult> {
   return runAction(({ invoices }) => invoices.markPaid(IdSchema.parse(id)));
 }
+
+export async function markInvoiceUnsent(id: unknown): Promise<ActionResult> {
+  return runAction(({ invoices }) => invoices.markUnsent(IdSchema.parse(id)));
+}
+
+export async function markInvoiceUnpaid(id: unknown): Promise<ActionResult> {
+  return runAction(({ invoices }) => invoices.markUnpaid(IdSchema.parse(id)));
+}

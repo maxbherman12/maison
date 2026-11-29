@@ -6,6 +6,7 @@ import type {
   invoices,
   projects,
 } from '../db/schema';
+import type { ProjectBalance } from './standing';
 
 export type Project = typeof projects.$inferSelect;
 export type Charge = typeof charges.$inferSelect;
@@ -21,9 +22,7 @@ export type AccountSettings = Omit<
 /** An invoice as the UI sees it: never the storage key or owner. */
 export type Invoice = Omit<typeof invoices.$inferSelect, 'pathname' | 'ownerId'>;
 
-export interface ProjectListItem extends Project {
-  outstandingCents: number;
-}
+export interface ProjectListItem extends Project, ProjectBalance {}
 
 export interface ProjectDetail extends Project {
   charges: Charge[];

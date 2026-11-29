@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useGuide } from '@/components/features/guide/GuideProvider';
 import { formatMoneyWhole } from '@/lib/domain/money';
 import { PAINTS } from '@/lib/domain/paints';
+import { projectStanding } from '@/lib/domain/standing';
 import type { ProjectListItem } from '@/lib/domain/types';
 import { cn } from '@/lib/utils';
 
@@ -66,23 +67,46 @@ export function ClientList({ projects }: { projects: ProjectListItem[] }) {
                     {project.name}
                   </span>
                 </span>
-                {project.outstandingCents > 0 ? (
-                  <span className="shrink-0 text-right tabular-nums">
-                    {formatMoneyWhole(project.outstandingCents)}
-                    <span className="block text-label text-muted-foreground">
-                      to invoice
-                    </span>
-                  </span>
-                ) : (
-                  <span className="shrink-0 text-label text-muted-foreground">
-                    Settled
-                  </span>
-                )}
+                <RowStanding project={project} />
               </Link>
             </li>
           ))}
         </ul>
       )}
     </>
+  );
+}
+
+/** The row's money: what to invoice, what to collect, or nothing owed. */
+function RowStanding({ project }: { project: ProjectListItem }) {
+  const standing = projectStanding(project);
+
+  if (standing.kind === 'paid') {
+    return (
+      <span className="shrink-0 text-label text-muted-foreground">
+        {standing.label}
+      </span>
+    );
+  }
+
+  const overdue = standing.kind === 'awaiting' && standing.overdueCents > 0;
+
+  return (
+    <span className="shrink-0 text-right tabular-nums">
+      {formatMoneyWhole(standing.amountCents)}
+      <span
+        className={cn(
+          'flex items-center justify-end gap-1.5 text-label',
+          overdue ? 'text-destructive' : 'text-muted-foreground'
+        )}
+      >
+        {overdue && <i className="size-2 bg-destructive" aria-hidden="true" />}
+        {overdue
+          ? `${formatMoneyWhole(standing.overdueCents)} overdue`
+          : standing.kind === 'ready'
+            ? 'to invoice'
+            : 'awaiting'}
+      </span>
+    </span>
   );
 }
