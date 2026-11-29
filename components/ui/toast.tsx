@@ -30,7 +30,7 @@ export function Toast({ notice }: { notice: Notice | null }) {
       role="status"
       aria-live="polite"
       className={cn(
-        'pointer-events-none fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2.5 text-sm text-background shadow-lg',
+        'pointer-events-none fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 px-4 py-2.5 text-sm text-background',
         notice.tone === 'error' ? 'bg-destructive text-white' : 'bg-foreground'
       )}
     >

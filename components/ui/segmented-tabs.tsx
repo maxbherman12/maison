@@ -100,7 +100,7 @@ export function SegmentedTabs<T extends string>({
       })}
       <span
         aria-hidden="true"
-        className="absolute -bottom-px left-0 h-0.5 bg-primary transition-transform duration-300 ease-gallery"
+        className="absolute -bottom-px left-0 h-0.5 bg-paint-accent transition-transform duration-300 ease-gallery"
         style={{
           width: `${100 / items.length}%`,
           transform: `translateX(${items.findIndex((item) => item.value === value) * 100}%)`,

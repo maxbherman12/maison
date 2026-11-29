@@ -192,7 +192,7 @@ function Column({
       )}
     >
       <div className="hidden min-h-8 shrink-0 items-center justify-between pb-1 md:flex">
-        <h2 className="text-label font-normal text-muted-foreground">{heading}</h2>
+        <h2 className="text-label font-medium text-foreground">{heading}</h2>
         {action}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>

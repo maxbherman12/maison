@@ -146,7 +146,7 @@ export function InvoiceComposer({
                   className={cn(
                     'grid size-5 shrink-0 place-items-center',
                     isIncluded
-                      ? 'bg-primary text-primary-foreground'
+                      ? 'bg-paint-accent text-white'
                       : 'border border-foreground'
                   )}
                 >

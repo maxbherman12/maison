@@ -18,7 +18,7 @@ export function ClientList({ projects }: { projects: ProjectListItem[] }) {
   return (
     <>
       <div className="flex shrink-0 items-center justify-between px-6 pt-1 md:px-5.5 md:pt-3">
-        <h1 className="text-label font-normal text-muted-foreground">Clients</h1>
+        <h1 className="text-label font-medium text-foreground">Clients</h1>
         <Link
           href="/projects/new"
           className="inline-flex min-h-11 items-center text-label underline underline-offset-3"
@@ -60,7 +60,7 @@ export function ClientList({ projects }: { projects: ProjectListItem[] }) {
                   style={{ background: PAINTS[project.paint].color }}
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-serif text-name">
+                  <span className="line-clamp-2 block font-serif text-name break-words md:text-title">
                     {project.client}
                   </span>
                   <span className="block truncate text-label text-muted-foreground">

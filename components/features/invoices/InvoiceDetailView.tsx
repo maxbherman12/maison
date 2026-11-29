@@ -177,7 +177,7 @@ export function InvoiceDetailView({
                 )}
               >
                 {status === 'Overdue' && (
-                  <i className="size-2 rounded-full bg-destructive" aria-hidden="true" />
+                  <i className="size-2 bg-destructive" aria-hidden="true" />
                 )}
                 {statusLine(invoice, status)}
               </span>

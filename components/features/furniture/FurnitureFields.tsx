@@ -188,7 +188,7 @@ export function FurniturePriceFields({
       <label className="flex min-h-11 cursor-pointer items-center gap-3">
         <input
           type="checkbox"
-          className="size-4 shrink-0 rounded-none accent-primary"
+          className="size-4 shrink-0 rounded-none accent-paint-accent"
           {...register('excludeTrade')}
         />
         <span>
