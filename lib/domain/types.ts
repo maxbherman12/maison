@@ -15,7 +15,7 @@ export type InvoiceLineItem = typeof invoiceLineItems.$inferSelect;
 /** An account's settings as the UI sees them: never the owner or timestamps. */
 export type AccountSettings = Omit<
   typeof accountSettings.$inferSelect,
-  'ownerId' | 'updatedAt'
+  'ownerId' | 'updatedAt' | 'guideSeenAt'
 >;
 
 /** An invoice as the UI sees it: never the storage key or owner. */

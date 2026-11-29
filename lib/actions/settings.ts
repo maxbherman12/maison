@@ -13,3 +13,7 @@ export async function setInvoiceStyle(style: unknown): Promise<ActionResult> {
     settings.setInvoiceStyle(InvoiceStyleSchema.parse(style))
   );
 }
+
+export async function markGuideSeen(): Promise<ActionResult> {
+  return runAction(({ settings }) => settings.markGuideSeen());
+}

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { useGuide } from '@/components/features/guide/GuideProvider';
 import { formatMoneyWhole } from '@/lib/domain/money';
 import { PAINTS } from '@/lib/domain/paints';
 import type { ProjectListItem } from '@/lib/domain/types';
@@ -11,6 +12,7 @@ import { cn } from '@/lib/utils';
 export function ClientList({ projects }: { projects: ProjectListItem[] }) {
   const { id } = useParams<{ id?: string }>();
   const activeId = id ?? projects[0]?.id;
+  const { openGuide } = useGuide();
 
   return (
     <>
@@ -25,9 +27,16 @@ export function ClientList({ projects }: { projects: ProjectListItem[] }) {
       </div>
 
       {projects.length === 0 ? (
-        <p className="px-6 py-8 text-muted-foreground md:px-5.5">
-          No clients yet. Add your first project to get started.
-        </p>
+        <div className="px-6 py-8 text-muted-foreground md:px-5.5">
+          <p>No clients yet. Add your first project to get started.</p>
+          <button
+            type="button"
+            onClick={openGuide}
+            className="mt-2 inline-flex min-h-11 items-center text-label text-foreground underline underline-offset-3"
+          >
+            See how Maison works
+          </button>
+        </div>
       ) : (
         <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 md:px-2.5">
           {projects.map((project, index) => (
