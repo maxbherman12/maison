@@ -77,7 +77,9 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
 
 /** Delays an entrance so an illustration builds up piece by piece. */
 function delay(ms: number): CSSProperties {
-  return { animationDelay: `${ms}ms` };
+  // `backwards` holds the first keyframe during the delay. Without it, tokens
+  // with no fill mode (paint-down) show, vanish, then animate in.
+  return { animationDelay: `${ms}ms`, animationFillMode: 'backwards' };
 }
 
 /** The frame every illustration sits in, so steps keep the same height. */
@@ -106,11 +108,11 @@ function ClientsIllustration() {
         <div
           key={client}
           className="flex items-center gap-3 py-1 motion-safe:animate-rise"
-          style={delay(120 + index * 110)}
+          style={delay(60 + index * 90)}
         >
           <span
             className="h-8 w-2.5 shrink-0 motion-safe:animate-paint-down"
-            style={{ background: PAINTS[paint].color, ...delay(220 + index * 110) }}
+            style={{ background: PAINTS[paint].color, ...delay(140 + index * 90) }}
           />
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block font-serif text-lg">{client}</span>
@@ -137,13 +139,13 @@ function LogIllustration() {
         <span className="font-serif text-xl">Hartley</span>
         <span
           className="border border-primary-foreground px-3 py-0.5 text-xs motion-safe:animate-pop"
-          style={delay(420)}
+          style={delay(300)}
         >
           Log
         </span>
       </div>
-      <Line label="Site visit" detail="3.5 h × $150" amount={52_500} at={600} />
-      <Line label="Lighting plan" detail="Other charge" amount={40_000} at={760} />
+      <Line label="Site visit" detail="3.5 h × $150" amount={52_500} at={420} />
+      <Line label="Lighting plan" detail="Other charge" amount={40_000} at={520} />
     </Frame>
   );
 }
@@ -157,7 +159,7 @@ function FurnitureIllustration() {
         <span className="font-serif text-lg">Walnut dining table</span>
         <span
           className="border border-foreground px-2 text-xs motion-safe:animate-pop"
-          style={delay(900)}
+          style={delay(620)}
         >
           Ordered
         </span>
@@ -168,7 +170,7 @@ function FurnitureIllustration() {
           ['Markup', '25%', 'text-sm'],
           ['Client price', formatMoneyWhole(525_000), 'font-serif text-lg leading-tight'],
         ].map(([label, value, size], index) => (
-          <span key={label} className="motion-safe:animate-rise" style={delay(200 + index * 120)}>
+          <span key={label} className="motion-safe:animate-rise" style={delay(140 + index * 90)}>
             {label}
             <span className={`block text-foreground tabular-nums ${size}`}>{value}</span>
           </span>
@@ -180,7 +182,7 @@ function FurnitureIllustration() {
             {index <= 1 && (
               <span
                 className="absolute inset-0 origin-left bg-foreground motion-safe:animate-fill-x"
-                style={delay(560 + index * 200)}
+                style={delay(380 + index * 140)}
               />
             )}
           </span>
@@ -195,19 +197,19 @@ function InvoiceIllustration() {
     <Frame paint="verdigris">
       <div className="flex items-baseline justify-between motion-safe:animate-rise" style={delay(80)}>
         <span className="font-serif text-lg">Invoice #12</span>
-        <span className="text-xs text-muted-foreground motion-safe:animate-pop" style={delay(1000)}>
+        <span className="text-xs text-muted-foreground motion-safe:animate-pop" style={delay(640)}>
           Sent · due Dec 12
         </span>
       </div>
-      <Line label="Design hours" detail="12 h" amount={180_000} at={220} />
-      <Line label="Walnut dining table" detail="Furniture" amount={525_000} at={360} />
+      <Line label="Design hours" detail="12 h" amount={180_000} at={160} />
+      <Line label="Walnut dining table" detail="Furniture" amount={525_000} at={260} />
       <div className="mt-2 flex items-center justify-between">
-        <span className="font-serif text-xl tabular-nums motion-safe:animate-rise" style={delay(520)}>
+        <span className="font-serif text-xl tabular-nums motion-safe:animate-rise" style={delay(380)}>
           {formatMoney(705_000)}
         </span>
         <span
           className="bg-primary px-3 py-1 text-xs text-primary-foreground motion-safe:animate-pop"
-          style={delay(720)}
+          style={delay(500)}
         >
           Email invoice
         </span>
@@ -236,7 +238,7 @@ function EarningsIllustration() {
                 'w-3 origin-bottom motion-safe:animate-bar-grow',
                 index === SAMPLE_MONTHS.length - 1 ? 'bg-foreground' : 'bg-border'
               )}
-              style={{ height: `${height}%`, ...delay(200 + index * 80) }}
+              style={{ height: `${height}%`, ...delay(140 + index * 60) }}
             />
           ))}
         </div>
