@@ -50,7 +50,7 @@ export function AccountMenu({ className }: { className?: string }) {
       <DropdownMenuContent>
         <DropdownMenuItem onClick={openGuide}>
           <CircleHelp aria-hidden="true" />
-          How Maison works
+          Tutorial
         </DropdownMenuItem>
 
         <DropdownMenuLinkItem

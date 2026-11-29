@@ -75,6 +75,10 @@
   --animate-paint-up: paint-up 0.62s var(--ease-gallery);
   --animate-bar-grow: bar-grow 0.62s var(--ease-gallery) both;
   --animate-drawer: drawer 0.42s var(--ease-gallery);
+  --animate-step-next: step-next 0.42s var(--ease-gallery) both;
+  --animate-step-back: step-back 0.42s var(--ease-gallery) both;
+  --animate-fill-x: fill-x 0.5s var(--ease-gallery) both;
+  --animate-pop: pop 0.4s var(--ease-gallery) both;
 
   @keyframes rise {
     from {
@@ -101,6 +105,29 @@
   @keyframes bar-grow {
     from {
       transform: scaleY(0);
+    }
+  }
+  @keyframes step-next {
+    from {
+      opacity: 0;
+      transform: translateX(28px);
+    }
+  }
+  @keyframes step-back {
+    from {
+      opacity: 0;
+      transform: translateX(-28px);
+    }
+  }
+  @keyframes fill-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.85);
     }
   }
   @keyframes drawer {

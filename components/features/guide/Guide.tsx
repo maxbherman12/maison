@@ -7,20 +7,30 @@ import { Sheet } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { GUIDE_STEPS } from './guide-steps';
 
+const LAST = GUIDE_STEPS.length - 1;
+
 /** The "How Maison works" walkthrough. Mount it to open it; it always starts at the first step. */
 export function Guide({ onClose }: { onClose: () => void }) {
-  const [index, setIndex] = useState(0);
+  // `forward` picks which side the next step slides in from.
+  const [{ index, forward }, setPosition] = useState({ index: 0, forward: true });
   const step = GUIDE_STEPS[index];
-  const last = index === GUIDE_STEPS.length - 1;
+
+  function goTo(next: number) {
+    const clamped = Math.min(Math.max(next, 0), LAST);
+    setPosition((current) =>
+      clamped === current.index ? current : { index: clamped, forward: clamped > current.index }
+    );
+  }
 
   // The arrow keys page through the steps wherever focus is inside the sheet.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'ArrowRight') {
-        setIndex((i) => Math.min(i + 1, GUIDE_STEPS.length - 1));
-      } else if (event.key === 'ArrowLeft') {
-        setIndex((i) => Math.max(i - 1, 0));
-      }
+      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+      const delta = event.key === 'ArrowRight' ? 1 : -1;
+      setPosition((current) => {
+        const next = Math.min(Math.max(current.index + delta, 0), LAST);
+        return next === current.index ? current : { index: next, forward: delta > 0 };
+      });
     }
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
@@ -32,9 +42,19 @@ export function Guide({ onClose }: { onClose: () => void }) {
       title={step.title}
       onClose={onClose}
     >
-      <div aria-live="polite">
+      {/* Keyed by step so each one remounts and plays its entrance. */}
+      <div
+        key={step.id}
+        aria-live="polite"
+        className={forward ? 'motion-safe:animate-step-next' : 'motion-safe:animate-step-back'}
+      >
         <step.Illustration />
-        <p className="mt-4 min-h-[4.5em] text-muted-foreground">{step.body}</p>
+        <p
+          className="mt-4 min-h-[4.5em] text-muted-foreground motion-safe:animate-rise"
+          style={{ animationDelay: '160ms' }}
+        >
+          {step.body}
+        </p>
       </div>
 
       <div className="mt-5 flex items-center justify-between gap-4">
@@ -45,13 +65,13 @@ export function Guide({ onClose }: { onClose: () => void }) {
               type="button"
               aria-label={`Step ${i + 1}: ${item.title}`}
               aria-current={i === index ? 'step' : undefined}
-              onClick={() => setIndex(i)}
-              className="flex size-6 items-center justify-center"
+              onClick={() => goTo(i)}
+              className="flex h-6 min-w-6 items-center justify-center"
             >
               <span
                 className={cn(
-                  'size-1.5 transition-colors',
-                  i === index ? 'bg-foreground' : 'bg-border'
+                  'h-1.5 transition-all duration-300 ease-(--ease-gallery)',
+                  i === index ? 'w-4 bg-foreground' : 'w-1.5 bg-border'
                 )}
               />
             </button>
@@ -60,23 +80,25 @@ export function Guide({ onClose }: { onClose: () => void }) {
 
         <div className="flex gap-2">
           {index > 0 && (
-            <Button variant="ghost" onClick={() => setIndex(index - 1)}>
+            <Button variant="ghost" onClick={() => goTo(index - 1)}>
               Back
             </Button>
           )}
-          {last ? (
+          {index === LAST ? (
             <>
               <Link
                 href="/projects/new"
                 onClick={onClose}
-                className={buttonVariants({ variant: 'outline' })}
+                className={cn(buttonVariants({ variant: 'outline' }), 'motion-safe:animate-pop')}
               >
                 Add a project
               </Link>
-              <Button onClick={onClose}>Done</Button>
+              <Button onClick={onClose} className="motion-safe:animate-pop">
+                Done
+              </Button>
             </>
           ) : (
-            <Button onClick={() => setIndex(index + 1)}>Next</Button>
+            <Button onClick={() => goTo(index + 1)}>Next</Button>
           )}
         </div>
       </div>

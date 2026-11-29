@@ -148,9 +148,9 @@ No test, lint, or format scripts exist.
 
 ## Guide
 
-- "How Maison works" is a paged walkthrough in `components/features/guide/`. Steps live in `GUIDE_STEPS` (`guide-steps.tsx`), each with a static illustration built from app tokens; add a step by adding an entry, and keep each body short enough to fit a phone.
+- "How Maison works" is a paged walkthrough in `components/features/guide/`. Steps live in `GUIDE_STEPS` (`guide-steps.tsx`), each with an illustration built from app tokens that animates in piece by piece (`motion-safe:` only; steps slide with `animate-step-next`/`-back`); add a step by adding an entry, and keep each body short enough to fit a phone.
 - `GuideProvider` in `app/(app)/layout.tsx` opens it automatically while `account_settings.guide_seen_at` is null, and closing that automatic opening calls `markGuideSeen`. Never while impersonating. Accounts that existed before the guide shipped were backfilled as seen.
-- `useGuide().openGuide()` reopens it at any time: the account menu's **How Maison works** item and the empty client list use it.
+- `useGuide().openGuide()` reopens it at any time: the account menu's **Tutorial** item and the empty client list use it.
 
 ## Lists
 
