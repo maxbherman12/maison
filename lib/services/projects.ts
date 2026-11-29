@@ -1,11 +1,12 @@
 import 'server-only';
-import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { charges, furnitureItems, invoices, projects } from '@/lib/db/schema';
 import { isUuid } from '@/lib/domain/ids';
 import type { ProjectDetail, ProjectListItem } from '@/lib/domain/types';
 import { AppError } from '@/lib/errors';
 import type { ProjectInput } from '@/lib/validators/projects';
+import { ARCHIVED_MESSAGE } from './scope';
 import { qualified } from './sql';
 
 /** Everything on a project that has not been billed yet. */
@@ -91,6 +92,24 @@ export class ProjectService {
     const updated = await db
       .update(projects)
       .set(input)
+      .where(and(this.isOwned(id), isNull(projects.archivedAt)))
+      .returning({ id: projects.id });
+    if (updated.length > 0) return;
+
+    const [project] = await db
+      .select({ archivedAt: projects.archivedAt })
+      .from(projects)
+      .where(this.isOwned(id))
+      .limit(1);
+    if (!project) throw new AppError('Project not found', 404);
+    throw new AppError(ARCHIVED_MESSAGE, 409);
+  }
+
+  /** Files a project away, or brings it back. Nothing else about it changes. */
+  async setArchived(id: string, archived: boolean): Promise<void> {
+    const updated = await db
+      .update(projects)
+      .set({ archivedAt: archived ? new Date() : null })
       .where(this.isOwned(id))
       .returning({ id: projects.id });
 

@@ -6,8 +6,21 @@ import { formatMoneyWhole, sumCents } from '@/lib/domain/money';
 import { PAINTS } from '@/lib/domain/paints';
 import { cn } from '@/lib/utils';
 
-/** Money received by month and by client. Tap a month to focus on it. */
-export function EarningsView({ months }: { months: EarningsMonth[] }) {
+/**
+ * Money received by month and by project, plus what is still owed today.
+ * Tap a month to focus on it.
+ */
+export function EarningsView({
+  months,
+  awaitingCents,
+  overdueCents,
+}: {
+  months: EarningsMonth[];
+  /** Invoiced and unpaid across every project, as of now. */
+  awaitingCents: number;
+  /** The part of `awaitingCents` past its due date. */
+  overdueCents: number;
+}) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
   const shown = months.filter((month) => !selectedKey || month.key === selectedKey);
@@ -19,9 +32,10 @@ export function EarningsView({ months }: { months: EarningsMonth[] }) {
   const peak = Math.max(...months.map((month) => month.totalCents));
   const latest = months[months.length - 1].key;
   const showsValue = (month: EarningsMonth) =>
-    selectedKey
+    month.totalCents > 0 &&
+    (selectedKey
       ? month.key === selectedKey
-      : month.totalCents === peak || month.key === latest;
+      : month.totalCents === peak || month.key === latest);
 
   const heading = selectedKey
     ? `Received in ${shown[0].label}`
@@ -35,6 +49,16 @@ export function EarningsView({ months }: { months: EarningsMonth[] }) {
         <p className="text-label text-muted-foreground tabular-nums">
           Fees {formatMoneyWhole(fees)} · Product profit {formatMoneyWhole(productProfit)}
         </p>
+        {awaitingCents > 0 && (
+          <p className="text-label tabular-nums">
+            {formatMoneyWhole(awaitingCents)} awaiting payment
+            {overdueCents > 0 && (
+              <span className="text-destructive">
+                {' '}· {formatMoneyWhole(overdueCents)} overdue
+              </span>
+            )}
+          </p>
+        )}
 
         <div
           role="group"
@@ -56,17 +80,22 @@ export function EarningsView({ months }: { months: EarningsMonth[] }) {
                 selectedKey && month.key !== selectedKey && 'opacity-30'
               )}
             >
-              <span className="flex h-[136px] flex-col items-center justify-end gap-1 md:h-[324px]">
+              <span className="flex h-[136px] flex-col items-center justify-end gap-1 md:h-[264px]">
                 <span className="text-label whitespace-nowrap tabular-nums">
                   {showsValue(month) ? formatMoneyWhole(month.totalCents) : ' '}
                 </span>
-                <span
-                  className="block w-7 origin-bottom bg-foreground [--tallest:112px] motion-safe:animate-bar-grow md:w-11 md:[--tallest:300px]"
-                  style={{
-                    height: `calc(var(--tallest) * ${peak ? Math.max(month.totalCents / peak, 0.02) : 0.02})`,
-                    animationDelay: `${index * 50}ms`,
-                  }}
-                />
+                {month.totalCents > 0 ? (
+                  <span
+                    className="block w-7 origin-bottom bg-foreground [--tallest:112px] motion-safe:animate-bar-grow md:w-11 md:[--tallest:240px]"
+                    style={{
+                      height: `calc(var(--tallest) * ${Math.max(month.totalCents / peak, 0.02)})`,
+                      animationDelay: `${index * 50}ms`,
+                    }}
+                  />
+                ) : (
+                  // Nothing received: a baseline, so it never reads as a small amount.
+                  <span className="block w-7 border-b border-foreground md:w-11" />
+                )}
               </span>
               <span className="text-label text-muted-foreground">{month.label}</span>
             </button>

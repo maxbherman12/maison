@@ -1,6 +1,7 @@
 import { ClientList } from '@/components/features/projects/ClientList';
 import { FirstProject } from '@/components/features/projects/FirstProject';
 import { ProjectOverview } from '@/components/features/projects/ProjectOverview';
+import { defaultProjectId } from '@/lib/domain/projects';
 import { getServices } from '@/lib/services';
 
 /** The project list on phones. On desktop the sidebar has it, so open the first project. */
@@ -8,7 +9,8 @@ export default async function ProjectsPage() {
   const services = await getServices();
   const projects = await services.projects.list();
 
-  const first = projects[0] && (await services.projects.get(projects[0].id));
+  const firstId = defaultProjectId(projects);
+  const first = firstId && (await services.projects.get(firstId));
   const invoices = first ? await services.invoices.list(first.id) : [];
 
   return (

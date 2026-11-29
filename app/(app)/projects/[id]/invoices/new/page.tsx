@@ -1,3 +1,4 @@
+import { ArchivedNotice } from '@/components/features/projects/RestoreProject';
 import { InvoiceComposer } from '@/components/features/invoices/InvoiceComposer';
 import { FlowPanel } from '@/components/layout/FlowPanel';
 import { requireUser } from '@/lib/auth/session';
@@ -18,12 +19,16 @@ export default async function NewInvoicePage({
       closeHref={`/projects/${project.id}`}
       paint={project.paint}
     >
-      <InvoiceComposer
-        project={project}
-        issueDate={new Date()}
-        settings={settings}
-        issuer={invoiceIssuer(settings, user.name)}
-      />
+      {project.archivedAt ? (
+        <ArchivedNotice project={project} closeHref={`/projects/${project.id}`} />
+      ) : (
+        <InvoiceComposer
+          project={project}
+          issueDate={new Date()}
+          settings={settings}
+          issuer={invoiceIssuer(settings, user.name)}
+        />
+      )}
     </FlowPanel>
   );
 }

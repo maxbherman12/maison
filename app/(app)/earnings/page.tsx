@@ -5,6 +5,7 @@ import {
   buildEarningsMonths,
   earningsWindowStart,
 } from '@/lib/domain/earnings';
+import { sumCents } from '@/lib/domain/money';
 import { getServices } from '@/lib/services';
 
 export const metadata: Metadata = {
@@ -14,13 +15,20 @@ export const metadata: Metadata = {
 const MONTHS_SHOWN = 6;
 
 export default async function EarningsPage() {
-  const { invoices } = await getServices();
+  const { invoices, projects } = await getServices();
   const now = new Date();
-  const paid = await invoices.paidSince(earningsWindowStart(now, MONTHS_SHOWN));
+  const [paid, projectList] = await Promise.all([
+    invoices.paidSince(earningsWindowStart(now, MONTHS_SHOWN)),
+    projects.list(),
+  ]);
 
   return (
     <AppShell fill>
-      <EarningsView months={buildEarningsMonths(paid, now, MONTHS_SHOWN)} />
+      <EarningsView
+        months={buildEarningsMonths(paid, now, MONTHS_SHOWN)}
+        awaitingCents={sumCents(projectList, (project) => project.awaitingCents)}
+        overdueCents={sumCents(projectList, (project) => project.overdueCents)}
+      />
     </AppShell>
   );
 }
