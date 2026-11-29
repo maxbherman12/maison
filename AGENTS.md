@@ -163,8 +163,11 @@ No test, lint, or format scripts exist.
 
 - Tailwind CSS v4 — no `tailwind.config.js`; design tokens as CSS variables in `app/globals.css` (`@theme inline`).
 - Fonts: Marcellus (`font-serif`) for names and amounts, Jost for everything else, loaded with `next/font`.
-- Use the type scale in `globals.css`: `text-hero`, `text-amount`, `text-heading`, `text-name`, `text-base`, `text-label`.
-- Corners are square. The only colors are ink, the client's paint, and red for delete and overdue.
+- Use the type scale in `globals.css`: `text-hero`, `text-amount`, `text-heading`, `text-name`, `text-title`, `text-base`, `text-label`. `text-title` is a name in a narrow column, such as the desktop project sidebar.
+- Let names wrap rather than truncate; clamp at two lines (`line-clamp-2`) so an ellipsis appears only when a name is genuinely long.
+- Corners are square, everywhere: toasts, chart bars, pips and step buttons included, with no drop shadows. The only colors are ink, the client's paint, and red for delete and overdue.
+- A paint has two roles. `bg-primary` is the wall: painted surfaces with `text-primary-foreground` on them. `paint-accent` (`bg-paint-accent`, `text-paint-accent`) is the paint as a mark on white — tab underlines, progress, status pips, the hours figure, checked boxes — and each paint's `accent` in `lib/domain/paints.ts` must reach 4.5:1 on white. Never put `bg-primary`/`text-primary` directly on white.
+- List section headings are `text-label font-medium text-foreground`; metadata beneath them stays `text-muted-foreground`.
 - Each client owns a paint from `lib/domain/paints.ts`. `paintStyle(paint)` overrides `--primary` on a wrapper, so `bg-primary` and default buttons inside take that color. Portalled content needs its own wrapper, which is why `FlowPanel` takes `paint`.
 - Use `cn()` from `@/lib/utils` (`clsx` + `tailwind-merge`) for class merging.
 - Icons from `lucide-react`.

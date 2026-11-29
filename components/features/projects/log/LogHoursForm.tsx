@@ -45,7 +45,7 @@ export function HoursStep({
         <h2 className="pt-3 pb-2.5 font-serif text-heading font-normal">
           How long at {project.client}?
         </h2>
-        <p className="text-center font-serif text-hero text-primary tabular-nums">
+        <p className="text-center font-serif text-hero text-paint-accent tabular-nums">
           {hours}
         </p>
         <p className="text-center text-label text-muted-foreground">
@@ -92,7 +92,7 @@ function StepButton({
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="grid size-14 place-items-center rounded-full border border-foreground text-2xl transition-transform active:scale-95"
+      className="grid size-14 place-items-center border border-foreground text-2xl transition-transform active:scale-95"
     >
       {children}
     </button>

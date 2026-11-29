@@ -87,7 +87,7 @@ export function ProjectLog({
           <i
             key={name}
             className={
-              index <= step - firstStep ? 'h-0.5 flex-1 bg-primary' : 'h-0.5 flex-1 bg-border'
+              index <= step - firstStep ? 'h-0.5 flex-1 bg-paint-accent' : 'h-0.5 flex-1 bg-border'
             }
           />
         ))}

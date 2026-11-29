@@ -61,7 +61,7 @@ export function EarningsView({ months }: { months: EarningsMonth[] }) {
                   {showsValue(month) ? formatMoneyWhole(month.totalCents) : ' '}
                 </span>
                 <span
-                  className="block w-7 origin-bottom rounded-t-[4px] bg-foreground [--tallest:112px] motion-safe:animate-bar-grow md:w-11 md:[--tallest:300px]"
+                  className="block w-7 origin-bottom bg-foreground [--tallest:112px] motion-safe:animate-bar-grow md:w-11 md:[--tallest:300px]"
                   style={{
                     height: `calc(var(--tallest) * ${peak ? Math.max(month.totalCents / peak, 0.02) : 0.02})`,
                     animationDelay: `${index * 50}ms`,
@@ -76,7 +76,7 @@ export function EarningsView({ months }: { months: EarningsMonth[] }) {
 
       <section className="flex min-h-0 flex-col px-6 pt-2.5 md:border-l md:border-border md:p-8">
         <div className="flex shrink-0 justify-between pb-1 text-label text-muted-foreground">
-          <h2 className="font-normal">By client</h2>
+          <h2 className="font-medium text-foreground">By client</h2>
           <span className="md:hidden">Tap a month to focus on it</span>
         </div>
 

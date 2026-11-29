@@ -98,7 +98,7 @@ function StatusPips({ status }: { status: FurnitureStatus }) {
       {FURNITURE_STATUSES.map((stage, index) => (
         <i
           key={stage}
-          className={cn('h-[3px] w-3.25', index <= reached ? 'bg-primary' : 'bg-border')}
+          className={cn('h-[3px] w-3.25', index <= reached ? 'bg-paint-accent' : 'bg-border')}
         />
       ))}
     </span>
@@ -213,7 +213,7 @@ export function InvoiceList({
                 )}
               >
                 {status === 'Overdue' && (
-                  <i className="size-2 rounded-full bg-destructive" aria-hidden="true" />
+                  <i className="size-2 bg-destructive" aria-hidden="true" />
                 )}
                 {INVOICE_STATUS_LABELS[status]}
               </span>
