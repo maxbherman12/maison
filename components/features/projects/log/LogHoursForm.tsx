@@ -6,6 +6,7 @@ import { useAction } from '@/lib/actions/use-action';
 import { todayLocal } from '@/lib/domain/dates';
 import { chargeForHours, formatMoneyWhole } from '@/lib/domain/money';
 import type { ProjectDetail } from '@/lib/domain/types';
+import { MAX_HOURS } from '@/lib/validators/fields';
 import { FlowBody, FlowFooter } from '@/components/layout/FlowPanel';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/form-field';
@@ -13,9 +14,18 @@ import { LogFormFrame } from './LogForms';
 import type { SavedEntry } from './ProjectLog';
 
 const HOURS_STEP = 0.5;
-const MAX_HOURS = 12;
 
 const hoursWord = (hours: number) => (hours === 1 ? 'hour' : 'hours');
+
+/**
+ * A typed number of hours, rounded to the hundredth as `HoursField` saves it,
+ * or null when the form would not accept it.
+ */
+function parseHours(text: string): number | null {
+  if (text.trim() === '') return null;
+  const hours = Math.round(Number(text) * 100) / 100;
+  return Number.isFinite(hours) && hours > 0 && hours <= MAX_HOURS ? hours : null;
+}
 
 export function HoursStep({
   project,
@@ -34,9 +44,21 @@ export function HoursStep({
   onDateChange: (date: string) => void;
   onNext: () => void;
 }) {
-  const amount = chargeForHours(hours, project.hourlyRateCents);
-  const stepBy = (change: number) =>
-    onHoursChange(Math.min(MAX_HOURS, Math.max(HOURS_STEP, hours + change)));
+  // The field keeps what was typed, so "1." can become "1.25" on the way.
+  const [text, setText] = useState(String(hours));
+  const typed = parseHours(text);
+  const amount = chargeForHours(typed ?? hours, project.hourlyRateCents);
+
+  const setTyped = (next: string) => {
+    setText(next);
+    const parsed = parseHours(next);
+    if (parsed !== null) onHoursChange(parsed);
+  };
+  const stepBy = (change: number) => {
+    const next = Math.min(MAX_HOURS, Math.max(HOURS_STEP, (typed ?? hours) + change));
+    setText(String(next));
+    onHoursChange(next);
+  };
 
   return (
     <>
@@ -45,11 +67,19 @@ export function HoursStep({
         <h2 className="pt-3 pb-2.5 font-serif text-heading font-normal">
           How long at {project.client}?
         </h2>
-        <p className="text-center font-serif text-hero text-paint-accent tabular-nums">
-          {hours}
-        </p>
+        <input
+          aria-label="Hours"
+          inputMode="decimal"
+          value={text}
+          onChange={(event) => setTyped(event.target.value)}
+          onFocus={(event) => event.target.select()}
+          aria-invalid={typed === null || undefined}
+          className="w-full border-b border-transparent bg-transparent text-center font-serif text-hero text-paint-accent tabular-nums outline-none focus:border-foreground aria-invalid:text-destructive"
+        />
         <p className="text-center text-label text-muted-foreground">
-          {hoursWord(hours)} · {formatMoneyWhole(amount)}
+          {typed === null
+            ? 'Type a number of hours, like 1.25'
+            : `${hoursWord(typed)} · ${formatMoneyWhole(amount)} · tap to type`}
         </p>
         <div className="flex justify-center gap-7 pt-3">
           <StepButton label="Half an hour less" onClick={() => stepBy(-HOURS_STEP)}>
@@ -70,7 +100,7 @@ export function HoursStep({
         </div>
       </FlowBody>
       <FlowFooter>
-        <Button type="button" size="xl" onClick={onNext}>
+        <Button type="button" size="xl" disabled={typed === null} onClick={onNext}>
           Next
         </Button>
       </FlowFooter>

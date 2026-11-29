@@ -63,6 +63,8 @@ export function FurniturePieceFields() {
   );
 }
 
+const MONEY_INPUT = { type: 'number', step: '0.01', inputMode: 'decimal' } as const;
+
 /** Reads a typed number, treating anything unparseable as blank. */
 function typedNumber(value: string | undefined): number | null {
   const trimmed = (value ?? '').trim();
@@ -89,9 +91,10 @@ export function typedPiece(values: Partial<PriceValues>): PricedPiece {
 }
 
 /**
- * Trade, retail, markup, and client price, all filled in with real values.
+ * Trade, markup, and client price, all filled in with real values.
  * The markup starts at the project's and the client price follows it until
- * the designer types their own; each can be reset back.
+ * the designer types their own; each can be reset back, and typing the
+ * default value back in counts as a reset.
  */
 export function FurniturePriceFields({
   projectMarkupBps,
@@ -113,6 +116,10 @@ export function FurniturePriceFields({
   const [trade, markup, clientPrice, customMarkup, customPrice, excludeTrade] = values;
   const piece = typedPiece({ trade, markup, clientPrice, customMarkup, customPrice, excludeTrade });
   const pricing = furniturePricing(piece, projectMarkupBps);
+
+  /** What trade plus markup comes to, ignoring any price typed over it. */
+  const markupPrice = (current: PricedPiece) =>
+    furniturePriceCents({ ...current, clientPriceCents: null }, projectMarkupBps);
 
   // Called from input handlers, not an effect: a price the designer has not
   // taken over keeps following trade and markup as they type.
@@ -138,38 +145,29 @@ export function FurniturePriceFields({
     followMarkup();
   };
 
-  const moneyInput = { type: 'number', step: '0.01', inputMode: 'decimal' } as const;
-
   return (
     <>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-3 gap-4">
         <TextField
           label="Trade price"
-          {...moneyInput}
+          {...MONEY_INPUT}
           prefix="$"
           {...register('trade', { onChange: followMarkup })}
           error={errors.trade}
         />
-        <TextField
-          label="Retail price"
-          {...moneyInput}
-          prefix="$"
-          {...register('retail')}
-          error={errors.retail}
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-4">
         {/* Read-only rather than disabled while the price is fixed, so the
             value survives and still submits; the fixed price wins over it. */}
         <TextField
           label="Markup (%)"
-          {...moneyInput}
+          {...MONEY_INPUT}
           min={0}
           readOnly={customPrice}
           className={cn(customPrice && 'opacity-40')}
           {...register('markup', {
+            // Typing the project's markup back in counts as not changing it.
             onChange: () => {
-              setValue('customMarkup', true);
+              const typed = typedPiece({ ...getValues(), customMarkup: true });
+              setValue('customMarkup', typed.markupBps !== projectMarkupBps);
               followMarkup();
             },
           })}
@@ -177,10 +175,14 @@ export function FurniturePriceFields({
         />
         <TextField
           label="Client price"
-          {...moneyInput}
+          {...MONEY_INPUT}
           prefix="$"
           {...register('clientPrice', {
-            onChange: () => setValue('customPrice', true),
+            // Typing the markup price back in counts as not fixing a price.
+            onChange: () => {
+              const typed = typedPiece({ ...getValues(), customPrice: true });
+              setValue('customPrice', typed.clientPriceCents !== markupPrice(typed));
+            },
           })}
           error={errors.clientPrice}
         />
@@ -206,12 +208,15 @@ export function FurniturePriceFields({
           · {pricingLabel(pricing)}
         </p>
         {customPrice ? (
-          <ResetButton onClick={resetPrice}>Use markup price</ResetButton>
+          <ResetButton onClick={resetPrice}>
+            Reset to {formatMoney(markupPrice(piece))} (
+            {formatMarkup(piece.markupBps ?? projectMarkupBps)} markup)
+          </ResetButton>
         ) : (
           customMarkup &&
           pricing.markupBps !== projectMarkupBps && (
             <ResetButton onClick={resetMarkup}>
-              Use project {formatMarkup(projectMarkupBps)}
+              Reset to project markup ({formatMarkup(projectMarkupBps)})
             </ResetButton>
           )
         )}
@@ -229,6 +234,25 @@ function ResetButton({ onClick, children }: { onClick: () => void; children: Rea
     >
       {children}
     </button>
+  );
+}
+
+/** What the piece sells for in a shop: for reference, never billed. */
+export function FurnitureRetailField() {
+  const {
+    register,
+    formState: { errors },
+  } = useFormContext<FurnitureFormValues>();
+
+  return (
+    <TextField
+      label="Retail price"
+      hint="For reference. It is not billed."
+      {...MONEY_INPUT}
+      prefix="$"
+      {...register('retail')}
+      error={errors.retail}
+    />
   );
 }
 
@@ -265,9 +289,10 @@ export function FurnitureFields({ projectMarkupBps }: { projectMarkupBps: number
       <FurnitureStatusField />
       <details>
         <summary className="flex min-h-8 cursor-pointer items-center text-label underline underline-offset-3">
-          Link, tags and notes
+          More details
         </summary>
         <div className="grid gap-2.5 pt-1">
+          <FurnitureRetailField />
           <FurnitureExtraFields />
         </div>
       </details>

@@ -29,6 +29,7 @@ import {
   FurnitureExtraFields,
   FurniturePieceFields,
   FurniturePriceFields,
+  FurnitureRetailField,
   FurnitureStatusField,
   typedPiece,
 } from '@/components/features/furniture/FurnitureFields';
@@ -79,7 +80,7 @@ export function LogFormFrame({
 const FURNITURE_STAGES = {
   piece: {
     question: 'What did you buy?',
-    fields: ['name', 'vendor', 'trade', 'retail', 'markup', 'clientPrice'],
+    fields: ['name', 'vendor', 'trade', 'markup', 'clientPrice'],
     body: (project: Project) => (
       <>
         <FurniturePieceFields />
@@ -89,10 +90,11 @@ const FURNITURE_STAGES = {
   },
   details: {
     question: 'Any last details?',
-    fields: ['status', 'link', 'tags', 'notes'],
+    fields: ['status', 'retail', 'link', 'tags', 'notes'],
     body: () => (
       <>
         <FurnitureStatusField />
+        <FurnitureRetailField />
         <FurnitureExtraFields />
       </>
     ),

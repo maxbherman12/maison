@@ -1,3 +1,4 @@
+import { parseLogType } from '@/components/features/projects/log/log-types';
 import { ProjectLog } from '@/components/features/projects/log/ProjectLog';
 import { FlowPanel } from '@/components/layout/FlowPanel';
 import { loadProject } from '../load-project';
@@ -14,11 +15,11 @@ export default async function ProjectLogPage({
 
   return (
     <FlowPanel
-      title="Log"
+      title="Add"
       closeHref={`/projects/${project.id}`}
       paint={project.paint}
     >
-      <ProjectLog project={project} furnitureOnly={type === 'furniture'} />
+      <ProjectLog project={project} initialType={parseLogType(type)} />
     </FlowPanel>
   );
 }

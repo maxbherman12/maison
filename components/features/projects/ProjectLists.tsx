@@ -33,10 +33,10 @@ const ROW_CLASS = 'group flex min-h-14 min-w-0 flex-1 items-center gap-2.5 py-1.
 function RowText({ title, detail }: { title: string; detail: ReactNode }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className="block truncate font-medium md:group-hover:underline md:group-hover:underline-offset-3">
+      <span className="line-clamp-2 block font-medium break-words md:group-hover:underline md:group-hover:underline-offset-3">
         {title}
       </span>
-      <span className="block truncate text-label text-muted-foreground">
+      <span className="block text-label text-muted-foreground">
         {detail}
       </span>
     </span>
@@ -54,6 +54,15 @@ function Chevron() {
 
 function Empty({ children }: { children: ReactNode }) {
   return <p className="py-3.5 text-muted-foreground">{children}</p>;
+}
+
+/** Logged time and charges still waiting to be invoiced. */
+/** Invoice numbers by id, so a billed row can say which invoice it is on. */
+export type InvoiceNumbers = ReadonlyMap<string, number>;
+
+function billedOn(invoiceNumbers: InvoiceNumbers, invoiceId: string): string {
+  const number = invoiceNumbers.get(invoiceId);
+  return number === undefined ? 'Invoiced' : `On ${formatInvoiceNumber(number)}`;
 }
 
 /** Logged time and charges still waiting to be invoiced. */
@@ -105,7 +114,13 @@ function StatusPips({ status }: { status: FurnitureStatus }) {
   );
 }
 
-export function FurnitureList({ project }: { project: ProjectDetail }) {
+export function FurnitureList({
+  project,
+  invoiceNumbers,
+}: {
+  project: ProjectDetail;
+  invoiceNumbers: InvoiceNumbers;
+}) {
   const [notice, setNotice] = useNotice();
   const [, startTransition] = useTransition();
   const [furniture, moveOptimistically] = useOptimistic(
@@ -138,7 +153,7 @@ export function FurnitureList({ project }: { project: ProjectDetail }) {
                 title={item.name}
                 detail={[
                   item.invoiceId
-                    ? 'Invoiced'
+                    ? billedOn(invoiceNumbers, item.invoiceId)
                     : `${formatMoney(furnitureBilledCents(item, project.markupBps))} to invoice`,
                   item.vendor,
                 ]

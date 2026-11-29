@@ -2,14 +2,16 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { Plus } from 'lucide-react';
 import { useGuide } from '@/components/features/guide/GuideProvider';
 import { formatMoneyWhole } from '@/lib/domain/money';
 import { PAINTS } from '@/lib/domain/paints';
 import { projectStanding } from '@/lib/domain/standing';
 import type { ProjectListItem } from '@/lib/domain/types';
 import { cn } from '@/lib/utils';
+import { buttonVariants } from '@/components/ui/button';
 
-/** Every client and what is left to invoice. The whole list on phones, a sidebar on desktop. */
+/** Every project and where its money stands. The whole list on phones, a sidebar on desktop. */
 export function ClientList({ projects }: { projects: ProjectListItem[] }) {
   const { id } = useParams<{ id?: string }>();
   const activeId = id ?? projects[0]?.id;
@@ -17,19 +19,20 @@ export function ClientList({ projects }: { projects: ProjectListItem[] }) {
 
   return (
     <>
-      <div className="flex shrink-0 items-center justify-between px-6 pt-1 md:px-5.5 md:pt-3">
-        <h1 className="text-label font-medium text-foreground">Clients</h1>
+      <div className="flex shrink-0 items-center justify-between px-6 pt-1 pb-2 md:px-5.5 md:pt-3 md:pb-3">
+        <h1 className="text-label font-medium text-foreground">Projects</h1>
         <Link
           href="/projects/new"
-          className="inline-flex min-h-11 items-center text-label underline underline-offset-3"
+          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'max-md:h-11')}
         >
+          <Plus aria-hidden="true" />
           New project
         </Link>
       </div>
 
       {projects.length === 0 ? (
         <div className="px-6 py-8 text-muted-foreground md:px-5.5">
-          <p>No clients yet. Add your first project to get started.</p>
+          <p>No projects yet. Add your first one to get started.</p>
           <button
             type="button"
             onClick={openGuide}

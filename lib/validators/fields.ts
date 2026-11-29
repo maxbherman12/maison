@@ -12,7 +12,7 @@ import { MAX_MARKUP_BPS, percentToBps } from '@/lib/domain/pricing';
 
 /** $1M per field keeps invoice totals well inside a Postgres integer. */
 const MAX_DOLLARS = 1_000_000;
-const MAX_HOURS = 9_999;
+export const MAX_HOURS = 9_999;
 
 export const IdSchema = z.uuid('Invalid id');
 

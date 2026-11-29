@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { AccountMenu } from '@/components/features/auth/AccountMenu';
 import { buttonVariants } from '@/components/ui/button';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
+import type { LogType } from './log/log-types';
 import { FurnitureList, InvoiceList, TimeList } from './ProjectLists';
 
 type ProjectTab = 'time' | 'furniture' | 'invoices';
@@ -32,15 +33,18 @@ export function ProjectOverview({
   const pending = buildBillableItems(project);
   const outstanding = totalCents(pending);
   const timeCount = pending.filter((item) => item.kind !== 'furniture').length;
+  const invoiceNumbers = new Map(invoices.map((invoice) => [invoice.id, invoice.number]));
 
-  const addPiece = (
+  const addLink = (type: LogType, label: string) => (
     <Link
-      href={`${base}/log?type=furniture`}
+      href={`${base}/log?type=${type}`}
       className="inline-flex min-h-8 items-center text-label underline underline-offset-3 max-md:min-h-11"
     >
-      Add a piece
+      {label}
     </Link>
   );
+  const logTime = addLink('hours', 'Log time');
+  const addPiece = addLink('furniture', 'Add a piece');
 
   const standing = projectStanding({
     outstandingCents: outstanding,
@@ -56,7 +60,7 @@ export function ProjectOverview({
           href={`${base}/log`}
           className={buttonVariants({ variant: outline, size: 'xl' })}
         >
-          Log
+          Add
         </Link>
         <Link
           href={`${base}/invoices/new`}
@@ -70,7 +74,7 @@ export function ProjectOverview({
         href={`${base}/log`}
         className={buttonVariants({ variant: solid, size: 'xl' })}
       >
-        Log
+        Add
       </Link>
     );
 
@@ -80,7 +84,7 @@ export function ProjectOverview({
         <div className="col-span-2 flex items-center gap-0.5 md:col-span-1">
           <Link
             href="/projects"
-            aria-label="All clients"
+            aria-label="All projects"
             className="-ml-2.5 flex size-11 shrink-0 items-center justify-center md:hidden"
           >
             <ChevronLeft className="size-5" aria-hidden="true" />
@@ -144,9 +148,15 @@ export function ProjectOverview({
         className="mx-6 shrink-0 md:hidden"
       />
 
-      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] md:grid-cols-[1.25fr_1.15fr_0.8fr] md:divide-x md:divide-border">
-        <Column value="time" tab={tab} heading={`Time and charges · ${timeCount}`}>
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] md:grid-cols-[1.2fr_1fr_1fr] md:divide-x md:divide-border">
+        <Column
+          value="time"
+          tab={tab}
+          heading={`Time and charges · ${timeCount}`}
+          action={logTime}
+        >
           <TimeList project={project} />
+          <div className="md:hidden">{logTime}</div>
         </Column>
         <Column
           value="furniture"
@@ -154,7 +164,7 @@ export function ProjectOverview({
           heading={`Furniture · ${project.furniture.length}`}
           action={addPiece}
         >
-          <FurnitureList project={project} />
+          <FurnitureList project={project} invoiceNumbers={invoiceNumbers} />
           <div className="md:hidden">{addPiece}</div>
         </Column>
         <Column value="invoices" tab={tab} heading={`Invoices · ${invoices.length}`}>
