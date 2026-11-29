@@ -35,6 +35,7 @@ import { renderInvoicePdf } from '@/lib/invoices/pdf';
 import type { BlobContent, BlobStore } from '@/lib/storage/blob-store';
 import type { GenerateInvoiceInput } from '@/lib/validators/invoices';
 import type { SettingsService } from './settings';
+import { activeProjectIds, ARCHIVED_MESSAGE } from './scope';
 import { qualified } from './sql';
 
 const FIRST_INVOICE_NUMBER = 1042;
@@ -143,6 +144,7 @@ export class InvoiceService {
           .where(and(eq(projects.id, projectId), eq(projects.ownerId, this.ownerId)))
           .limit(1);
         if (!project) throw new AppError('Project not found', 404);
+        if (project.archivedAt) throw new AppError(ARCHIVED_MESSAGE, 409);
 
         // Row locks hold these amounts steady until the invoice commits.
         const pendingCharges = await tx
@@ -267,13 +269,14 @@ export class InvoiceService {
     const updated = await db
       .update(invoices)
       .set({ sentAt, dueAt: addDays(sentAt, paymentTermsDays) })
-      .where(and(this.isOwned(id), isNull(invoices.sentAt), isNull(invoices.paidAt)))
+      .where(and(this.isChangeable(id), isNull(invoices.sentAt), isNull(invoices.paidAt)))
       .returning({ id: invoices.id });
     if (updated.length > 0) return;
 
     // Nothing changed: already sent is a no-op, anything else is an error.
     const [invoice] = await this.findState(id);
     if (!invoice) throw new AppError('Invoice not found', 404);
+    if (invoice.archivedAt) throw new AppError(ARCHIVED_MESSAGE, 409);
     if (invoice.paidAt) {
       throw new AppError('Paid invoices cannot be marked as sent', 409);
     }
@@ -284,12 +287,13 @@ export class InvoiceService {
     const updated = await db
       .update(invoices)
       .set({ paidAt, sentAt: sql`coalesce(${invoices.sentAt}, ${paidAt})` })
-      .where(and(this.isOwned(id), isNull(invoices.paidAt)))
+      .where(and(this.isChangeable(id), isNull(invoices.paidAt)))
       .returning({ id: invoices.id });
     if (updated.length > 0) return;
 
     const [invoice] = await this.findState(id);
     if (!invoice) throw new AppError('Invoice not found', 404);
+    if (invoice.archivedAt) throw new AppError(ARCHIVED_MESSAGE, 409);
   }
 
   /** Reverses `markSent`: back to not sent, with no due date. */
@@ -297,12 +301,13 @@ export class InvoiceService {
     const updated = await db
       .update(invoices)
       .set({ sentAt: null, dueAt: null })
-      .where(and(this.isOwned(id), isNotNull(invoices.sentAt), isNull(invoices.paidAt)))
+      .where(and(this.isChangeable(id), isNotNull(invoices.sentAt), isNull(invoices.paidAt)))
       .returning({ id: invoices.id });
     if (updated.length > 0) return;
 
     const [invoice] = await this.findState(id);
     if (!invoice) throw new AppError('Invoice not found', 404);
+    if (invoice.archivedAt) throw new AppError(ARCHIVED_MESSAGE, 409);
     if (invoice.paidAt) {
       throw new AppError('Mark the invoice unpaid before marking it not sent', 409);
     }
@@ -320,12 +325,13 @@ export class InvoiceService {
         paidAt: null,
         dueAt: sql`coalesce(${invoices.dueAt}, ${invoices.sentAt} + make_interval(days => ${paymentTermsDays}))`,
       })
-      .where(and(this.isOwned(id), isNotNull(invoices.paidAt)))
+      .where(and(this.isChangeable(id), isNotNull(invoices.paidAt)))
       .returning({ id: invoices.id });
     if (updated.length > 0) return;
 
     const [invoice] = await this.findState(id);
     if (!invoice) throw new AppError('Invoice not found', 404);
+    if (invoice.archivedAt) throw new AppError(ARCHIVED_MESSAGE, 409);
   }
 
   async getPdf(id: string): Promise<(BlobContent & { filename: string }) | null> {
@@ -342,12 +348,19 @@ export class InvoiceService {
     return blob && { ...blob, filename: invoicePdfFilename(invoice.number) };
   }
 
+  /** Why a status change matched nothing: missing, archived, or already paid. */
   private findState(id: string) {
     return db
-      .select({ paidAt: invoices.paidAt })
+      .select({ paidAt: invoices.paidAt, archivedAt: projects.archivedAt })
       .from(invoices)
+      .innerJoin(projects, eq(invoices.projectId, projects.id))
       .where(this.isOwned(id))
       .limit(1);
+  }
+
+  /** An owned invoice on a project that is not archived. */
+  private isChangeable(id: string) {
+    return and(this.isOwned(id), inArray(invoices.projectId, activeProjectIds(this.ownerId)));
   }
 
   private isOwned(id: string) {

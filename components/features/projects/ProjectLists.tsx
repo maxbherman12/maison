@@ -43,6 +43,25 @@ function RowText({ title, detail }: { title: string; detail: ReactNode }) {
   );
 }
 
+/** A row that opens its item, or a plain row when the project is read-only. */
+function ItemRow({
+  href,
+  readOnly,
+  children,
+}: {
+  href: string;
+  readOnly: boolean;
+  children: ReactNode;
+}) {
+  return readOnly ? (
+    <div className={ROW_CLASS}>{children}</div>
+  ) : (
+    <Link href={href} className={ROW_CLASS}>
+      {children}
+    </Link>
+  );
+}
+
 function Chevron() {
   return (
     <ChevronRight
@@ -66,7 +85,14 @@ function billedOn(invoiceNumbers: InvoiceNumbers, invoiceId: string): string {
 }
 
 /** Logged time and charges still waiting to be invoiced. */
-export function TimeList({ project }: { project: ProjectDetail }) {
+export function TimeList({
+  project,
+  readOnly = false,
+}: {
+  project: ProjectDetail;
+  /** An archived project: rows show but do not open. */
+  readOnly?: boolean;
+}) {
   const items = buildBillableItems(project).filter(
     (item) => item.kind !== 'furniture'
   );
@@ -78,10 +104,7 @@ export function TimeList({ project }: { project: ProjectDetail }) {
     <ul>
       {items.map((item) => (
         <li key={item.id}>
-          <Link
-            href={`/projects/${project.id}/items/${item.id}`}
-            className={ROW_CLASS}
-          >
+          <ItemRow href={`/projects/${project.id}/items/${item.id}`} readOnly={readOnly}>
             <RowText
               title={item.title}
               detail={`${formatDate(item.date)} · ${
@@ -91,8 +114,8 @@ export function TimeList({ project }: { project: ProjectDetail }) {
             <span className="shrink-0 tabular-nums">
               {formatMoney(item.amountCents)}
             </span>
-            <Chevron />
-          </Link>
+            {!readOnly && <Chevron />}
+          </ItemRow>
         </li>
       ))}
     </ul>
@@ -117,9 +140,12 @@ function StatusPips({ status }: { status: FurnitureStatus }) {
 export function FurnitureList({
   project,
   invoiceNumbers,
+  readOnly = false,
 }: {
   project: ProjectDetail;
   invoiceNumbers: InvoiceNumbers;
+  /** An archived project: rows show but do not open, and status is fixed. */
+  readOnly?: boolean;
 }) {
   const [notice, setNotice] = useNotice();
   const [, startTransition] = useTransition();
@@ -145,10 +171,7 @@ export function FurnitureList({
       <ul>
         {furniture.map((item) => (
           <li key={item.id} className="flex items-center gap-2">
-            <Link
-              href={`/projects/${project.id}/items/${item.id}`}
-              className={ROW_CLASS}
-            >
+            <ItemRow href={`/projects/${project.id}/items/${item.id}`} readOnly={readOnly}>
               <RowText
                 title={item.name}
                 detail={[
@@ -160,35 +183,42 @@ export function FurnitureList({
                   .filter(Boolean)
                   .join(' · ')}
               />
-            </Link>
+            </ItemRow>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                aria-label={`Status: ${FURNITURE_STATUS_LABELS[item.status]}. Change status`}
-                className="grid min-h-11 shrink-0 content-center justify-items-end gap-1 text-label whitespace-nowrap"
-              >
-                <span className="inline-flex items-center gap-[3px]">
-                  {FURNITURE_STATUS_LABELS[item.status]}
-                  <ChevronDown className="size-3" aria-hidden="true" />
-                </span>
+            {readOnly ? (
+              <span className="grid min-h-11 shrink-0 content-center justify-items-end gap-1 text-label whitespace-nowrap">
+                {FURNITURE_STATUS_LABELS[item.status]}
                 <StatusPips status={item.status} />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                {FURNITURE_STATUSES.map((status) => (
-                  <DropdownMenuItem
-                    key={status}
-                    onClick={() => move(item.id, status)}
-                  >
-                    <span className="flex-1">
-                      {FURNITURE_STATUS_LABELS[status]}
-                    </span>
-                    {status === item.status && (
-                      <Check className="text-muted-foreground" aria-label="Current status" />
-                    )}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+              </span>
+            ) : (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  aria-label={`Status: ${FURNITURE_STATUS_LABELS[item.status]}. Change status`}
+                  className="grid min-h-11 shrink-0 content-center justify-items-end gap-1 text-label whitespace-nowrap"
+                >
+                  <span className="inline-flex items-center gap-[3px]">
+                    {FURNITURE_STATUS_LABELS[item.status]}
+                    <ChevronDown className="size-3" aria-hidden="true" />
+                  </span>
+                  <StatusPips status={item.status} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  {FURNITURE_STATUSES.map((status) => (
+                    <DropdownMenuItem
+                      key={status}
+                      onClick={() => move(item.id, status)}
+                    >
+                      <span className="flex-1">
+                        {FURNITURE_STATUS_LABELS[status]}
+                      </span>
+                      {status === item.status && (
+                        <Check className="text-muted-foreground" aria-label="Current status" />
+                      )}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </li>
         ))}
       </ul>

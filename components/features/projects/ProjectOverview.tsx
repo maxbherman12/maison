@@ -14,6 +14,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import type { LogType } from './log/log-types';
 import { FurnitureList, InvoiceList, TimeList } from './ProjectLists';
+import { RestoreProjectButton } from './RestoreProject';
 
 type ProjectTab = 'time' | 'furniture' | 'invoices';
 
@@ -53,8 +54,13 @@ export function ProjectOverview({
 
   // With nothing to invoice, adding work is the only next step, so it is the
   // one solid button instead of sitting beside a disabled Invoice.
+  const archived = project.archivedAt !== null;
+
+  // Archived projects are read-only, so restoring is the only action.
   const actions = (outline: 'outline' | 'onPaintOutline', solid: 'default' | 'onPaint') =>
-    outstanding > 0 ? (
+    archived ? (
+      <RestoreProjectButton projectId={project.id} variant={solid} />
+    ) : outstanding > 0 ? (
       <>
         <Link
           href={`${base}/log`}
@@ -104,7 +110,10 @@ export function ProjectOverview({
         </div>
 
         <p className="min-w-0 self-end pl-[26px] text-label opacity-85 md:col-start-1 md:row-start-2 md:pl-0">
-          <span className="block truncate md:inline">{project.name}</span>
+          <span className="block truncate md:inline">
+            {project.name}
+            {project.archivedAt && <b className="font-medium"> · Archived</b>}
+          </span>
           <span className="max-md:hidden"> · {project.address && `${project.address} · `}</span>
           <span className="block md:inline">
             {formatMoneyWhole(project.hourlyRateCents)} an hour
@@ -153,19 +162,23 @@ export function ProjectOverview({
           value="time"
           tab={tab}
           heading={`Time and charges · ${timeCount}`}
-          action={logTime}
+          action={archived ? undefined : logTime}
         >
-          <TimeList project={project} />
-          <div className="md:hidden">{logTime}</div>
+          <TimeList project={project} readOnly={archived} />
+          {!archived && <div className="md:hidden">{logTime}</div>}
         </Column>
         <Column
           value="furniture"
           tab={tab}
           heading={`Furniture · ${project.furniture.length}`}
-          action={addPiece}
+          action={archived ? undefined : addPiece}
         >
-          <FurnitureList project={project} invoiceNumbers={invoiceNumbers} />
-          <div className="md:hidden">{addPiece}</div>
+          <FurnitureList
+            project={project}
+            invoiceNumbers={invoiceNumbers}
+            readOnly={archived}
+          />
+          {!archived && <div className="md:hidden">{addPiece}</div>}
         </Column>
         <Column value="invoices" tab={tab} heading={`Invoices · ${invoices.length}`}>
           <InvoiceList projectId={project.id} invoices={invoices} />

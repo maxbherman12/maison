@@ -7,7 +7,7 @@ import { AppError } from '@/lib/errors';
 import type { FurnitureInput } from '@/lib/validators/furniture';
 import {
   ITEM_LOCKED_MESSAGE,
-  ownedProjectIds,
+  activeProjectIds,
   requireOwnedProject,
 } from './scope';
 
@@ -41,7 +41,9 @@ export class FurnitureService {
       .where(this.isOwned(id))
       .returning({ id: furnitureItems.id });
 
-    if (updated.length === 0) throw new AppError('Item not found', 404);
+    if (updated.length === 0) {
+      throw new AppError('This item no longer exists or its project is archived.', 409);
+    }
   }
 
   async delete(id: string): Promise<void> {
@@ -53,10 +55,11 @@ export class FurnitureService {
     if (deleted.length === 0) throw new AppError(ITEM_LOCKED_MESSAGE, 409);
   }
 
+  /** An item on one of this account's active projects: the scope for every write. */
   private isOwned(id: string) {
     return and(
       eq(furnitureItems.id, id),
-      inArray(furnitureItems.projectId, ownedProjectIds(this.ownerId))
+      inArray(furnitureItems.projectId, activeProjectIds(this.ownerId))
     );
   }
 }

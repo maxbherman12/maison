@@ -5,6 +5,7 @@ import {
   EditHoursForm,
   InvoicedFurnitureForm,
 } from '@/components/features/billing/EditItemForm';
+import { ArchivedNotice } from '@/components/features/projects/RestoreProject';
 import { FlowPanel } from '@/components/layout/FlowPanel';
 import type { ProjectDetail } from '@/lib/domain/types';
 import { loadProject } from '../../load-project';
@@ -53,7 +54,11 @@ export default async function EditItemPage({
       closeHref={`/projects/${project.id}`}
       paint={project.paint}
     >
-      {itemForm(project, itemId)}
+      {project.archivedAt ? (
+        <ArchivedNotice project={project} closeHref={`/projects/${project.id}`} />
+      ) : (
+        itemForm(project, itemId)
+      )}
     </FlowPanel>
   );
 }

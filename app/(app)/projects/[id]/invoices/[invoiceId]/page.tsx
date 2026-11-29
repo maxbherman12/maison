@@ -27,6 +27,7 @@ export default async function InvoiceDetailPage({
         paymentTermsDays={settings.paymentTermsDays}
         editProjectHref={`/projects/${project.id}/edit?invoice=${invoice.id}`}
         closeHref={closeHref}
+        archived={project.archivedAt !== null}
       />
     </FlowPanel>
   );

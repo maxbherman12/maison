@@ -99,6 +99,7 @@ export function InvoiceDetailView({
   paymentTermsDays,
   editProjectHref,
   closeHref,
+  archived = false,
 }: {
   invoice: InvoiceDetail;
   /** Read live from the project, so an email added later is used right away. */
@@ -107,6 +108,8 @@ export function InvoiceDetailView({
   /** Edits the project's contact details and comes back to this invoice. */
   editProjectHref: string;
   closeHref: string;
+  /** The project is archived: the invoice reads and downloads, but nothing changes. */
+  archived?: boolean;
 }) {
   const [confirming, setConfirming] = useState<Confirming | null>(null);
   const { run, pending, error } = useAction();
@@ -114,10 +117,10 @@ export function InvoiceDetailView({
 
   const status = getInvoiceStatus(invoice);
   const number = formatInvoiceNumber(invoice.number);
-  const nextStep = NEXT_STEP[status];
-  const previousStep = PREVIOUS_STEP[status];
+  const nextStep = archived ? null : NEXT_STEP[status];
+  const previousStep = archived ? null : PREVIOUS_STEP[status];
   const confirmation = confirming && CONFIRMATIONS[confirming.step];
-  const canEmail = status !== 'Paid';
+  const canEmail = !archived && status !== 'Paid';
 
   const pdfHref = `/api/invoices/${invoice.id}/pdf`;
   const { handOff, mode, ready } = useInvoiceHandoff({
@@ -226,6 +229,11 @@ export function InvoiceDetailView({
             >
               {clientEmail ? 'Change' : 'Add one'}
             </Link>
+          </p>
+        )}
+        {archived && status !== 'Paid' && (
+          <p className="mt-3 text-label text-muted-foreground">
+            This project is archived. Restore it to send this invoice or record payment.
           </p>
         )}
         {error && !confirmation && <Alert className="mt-3">{error}</Alert>}

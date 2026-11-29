@@ -11,7 +11,7 @@ import type {
 } from '@/lib/validators/charges';
 import {
   ITEM_LOCKED_MESSAGE,
-  ownedProjectIds,
+  activeProjectIds,
   requireOwnedProject,
 } from './scope';
 
@@ -64,7 +64,7 @@ export class ChargeService {
     return and(
       eq(charges.id, id),
       isNull(charges.invoiceId),
-      inArray(charges.projectId, ownedProjectIds(this.ownerId))
+      inArray(charges.projectId, activeProjectIds(this.ownerId))
     );
   }
 }

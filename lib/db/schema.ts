@@ -82,6 +82,9 @@ export const projects = pgTable(
     markupBps: integer('markup_bps').notNull().default(0),
     paint: paint('paint').notNull().default('verdigris'),
     createdAt: createdAt(),
+    // Set when the designer files a finished project away. Archived projects
+    // keep their invoices and still count in Earnings.
+    archivedAt: timestamptz('archived_at'),
   },
   (table) => [
     index('projects_owner_id_idx').on(table.ownerId),

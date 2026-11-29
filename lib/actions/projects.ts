@@ -19,3 +19,11 @@ export async function updateProject(
     projects.update(IdSchema.parse(id), ProjectSchema.parse(input))
   );
 }
+
+export async function archiveProject(id: unknown): Promise<ActionResult> {
+  return runAction(({ projects }) => projects.setArchived(IdSchema.parse(id), true));
+}
+
+export async function restoreProject(id: unknown): Promise<ActionResult> {
+  return runAction(({ projects }) => projects.setArchived(IdSchema.parse(id), false));
+}
