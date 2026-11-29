@@ -41,6 +41,7 @@ export function Guide({ onClose }: { onClose: () => void }) {
       eyebrow={`How Maison works · ${index + 1} of ${GUIDE_STEPS.length}`}
       title={step.title}
       onClose={onClose}
+      size="large"
     >
       {/*
         The live region stays mounted so screen readers hear each new step, and
@@ -58,7 +59,7 @@ export function Guide({ onClose }: { onClose: () => void }) {
             Every step's text sits in the same grid cell, the others invisible,
             so the sheet is always as tall as the longest step and never jumps.
           */}
-          <div className="mt-4 grid text-muted-foreground">
+          <div className="mt-4 grid text-muted-foreground md:mt-6 md:text-lg">
             {GUIDE_STEPS.map((item) => (
               <p
                 key={item.id}
@@ -76,7 +77,7 @@ export function Guide({ onClose }: { onClose: () => void }) {
         </div>
       </div>
 
-      <div className="mt-4 flex justify-center">
+      <div className="mt-4 flex justify-center md:mt-6">
         {GUIDE_STEPS.map((item, i) => (
           <button
             key={item.id}
@@ -96,8 +97,8 @@ export function Guide({ onClose }: { onClose: () => void }) {
         ))}
       </div>
 
-      {/* Full-width row, so the last step's three buttons still fit a phone. */}
-      <div className="mt-3 flex gap-2">
+      {/* Full width on phones, so the last step's three buttons fit; right-aligned on desktop. */}
+      <div className="mt-3 flex gap-2 md:justify-end">
         {index > 0 && (
           <Button variant="ghost" size="lg" className="shrink-0" onClick={() => goTo(index - 1)}>
             Back
@@ -109,7 +110,7 @@ export function Guide({ onClose }: { onClose: () => void }) {
             onClick={onClose}
             className={cn(
               buttonVariants({ variant: 'outline', size: 'lg' }),
-              'min-w-0 flex-1 motion-safe:animate-pop'
+              'min-w-0 flex-1 md:flex-none motion-safe:animate-pop'
             )}
           >
             Add a project
@@ -118,7 +119,7 @@ export function Guide({ onClose }: { onClose: () => void }) {
         {/* One button that becomes Done, so focus stays on it through the last step. */}
         <Button
           size="lg"
-          className="min-w-0 flex-1"
+          className="min-w-0 flex-1 md:min-w-32 md:flex-none"
           onClick={index === LAST ? onClose : () => goTo(index + 1)}
         >
           {index === LAST ? 'Done' : 'Next'}

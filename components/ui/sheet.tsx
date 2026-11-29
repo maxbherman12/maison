@@ -11,9 +11,15 @@ interface SheetProps {
   description?: ReactNode;
   onClose: () => void;
   children: ReactNode;
-  /** Wider panel for edit forms. */
-  size?: 'default' | 'wide';
+  /** `wide` for edit forms; `large` grows to a roomy dialog on desktop. */
+  size?: keyof typeof SIZES;
 }
+
+const SIZES = {
+  default: 'max-w-md',
+  wide: 'max-w-lg',
+  large: 'max-w-md md:max-w-2xl md:p-10',
+};
 
 /**
  * The shared modal: a bottom sheet on phones, a centred dialog on larger
@@ -41,7 +47,7 @@ export function Sheet({
           <Dialog.Popup
             className={cn(
               'max-h-sheet w-full overflow-y-auto overscroll-contain bg-card p-6 pb-[calc(1.5rem_+_env(safe-area-inset-bottom))] outline-none motion-safe:animate-in motion-safe:slide-in-from-bottom-8',
-              size === 'wide' ? 'max-w-lg' : 'max-w-md'
+              SIZES[size]
             )}
           >
             <div className="flex items-start justify-between gap-4">

@@ -82,13 +82,17 @@ function delay(ms: number): CSSProperties {
   return { animationDelay: `${ms}ms`, animationFillMode: 'backwards' };
 }
 
-/** The frame every illustration sits in, so steps keep the same height. */
+/**
+ * The frame every illustration sits in, so steps keep the same height. On
+ * desktop it zooms the whole picture, so it scales up crisply and keeps the
+ * proportions it has on a phone.
+ */
 function Frame({ children, paint }: { children: ReactNode; paint?: Paint }) {
   return (
     <div
       aria-hidden="true"
       style={paint ? paintStyle(paint) : undefined}
-      className="flex h-40 flex-col justify-center overflow-hidden border border-border bg-background px-4 select-none"
+      className="flex h-40 flex-col justify-center overflow-hidden border border-border bg-background px-4 select-none md:[zoom:1.45]"
     >
       {children}
     </div>
