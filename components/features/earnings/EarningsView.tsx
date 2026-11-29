@@ -76,7 +76,7 @@ export function EarningsView({ months }: { months: EarningsMonth[] }) {
 
       <section className="flex min-h-0 flex-col px-6 pt-2.5 md:border-l md:border-border md:p-8">
         <div className="flex shrink-0 justify-between pb-1 text-label text-muted-foreground">
-          <h2 className="font-medium text-foreground">By client</h2>
+          <h2 className="font-medium text-foreground">By project</h2>
           <span className="md:hidden">Tap a month to focus on it</span>
         </div>
 

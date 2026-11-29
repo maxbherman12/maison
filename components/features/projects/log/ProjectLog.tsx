@@ -15,8 +15,8 @@ import { FlowBack, FlowBody } from '@/components/layout/FlowPanel';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { LogChargeForm, LogFurnitureForm, type FurnitureStage } from './LogForms';
 import { HoursStep, TaskStep } from './LogHoursForm';
+import type { LogType } from './log-types';
 
-type LogType = 'hours' | 'furniture' | 'charge';
 type Screen = 'type' | 'hours' | 'task' | FurnitureStage | 'charge';
 
 const PATHS: Record<LogType, Screen[]> = {
@@ -41,15 +41,16 @@ export interface SavedEntry {
 /** One question per screen: what is being logged, then only what that needs. */
 export function ProjectLog({
   project,
-  furnitureOnly,
+  initialType,
 }: {
   project: ProjectDetail;
-  furnitureOnly: boolean;
+  /** Skips the "what are you adding" question when the caller already knows. */
+  initialType: LogType | null;
 }) {
   const closeHref = `/projects/${project.id}`;
-  const firstStep = furnitureOnly ? 1 : 0;
+  const firstStep = initialType ? 1 : 0;
 
-  const [type, setType] = useState<LogType>(furnitureOnly ? 'furniture' : 'hours');
+  const [type, setType] = useState<LogType>(initialType ?? 'hours');
   const [step, setStep] = useState(firstStep);
   const [hours, setHours] = useState(2);
   const [date, setDate] = useState(todayLocal);
@@ -100,7 +101,7 @@ export function ProjectLog({
       <FlowBody>
         {header}
         <h2 className="pt-3 pb-2.5 font-serif text-heading font-normal">
-          What are you logging?
+          What are you adding?
         </h2>
         {OPTIONS.map((option) => (
           <button
@@ -209,7 +210,7 @@ function Saved({
             size="xl"
             onClick={onLogAnother}
           >
-            Log another
+            Add another
           </Button>
           <Link
             href={closeHref}

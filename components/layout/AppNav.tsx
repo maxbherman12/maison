@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 
 /** The app's main pages. Add a page here and it appears on phone and desktop. */
 const PAGES = [
-  { href: '/projects', label: 'Clients' },
+  { href: '/projects', label: 'Projects' },
   { href: '/earnings', label: 'Earnings' },
 ];
 

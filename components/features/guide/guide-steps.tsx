@@ -19,7 +19,7 @@ export interface GuideStep {
 export const GUIDE_STEPS: readonly GuideStep[] = [
   {
     id: 'clients',
-    title: 'Your clients',
+    title: 'Your projects',
     body: (
       <>
         Each project is a client with its own paint colour. Start one with{' '}
@@ -30,10 +30,10 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
   },
   {
     id: 'log',
-    title: 'Log time and charges',
+    title: 'Add time and charges',
     body: (
       <>
-        Open a client and tap <b className="font-medium">Log</b> to record hours at
+        Open a project and tap <b className="font-medium">Add</b> to record hours at
         the project’s rate, or a one-time charge.
       </>
     ),
@@ -145,7 +145,7 @@ function LogIllustration() {
           className="border border-primary-foreground px-3 py-0.5 text-xs motion-safe:animate-pop"
           style={delay(300)}
         >
-          Log
+          Add
         </span>
       </div>
       <Line label="Site visit" detail="3.5 h × $150" amount={52_500} at={420} />

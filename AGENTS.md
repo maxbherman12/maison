@@ -115,9 +115,9 @@ No test, lint, or format scripts exist.
 - `app/(app)/` — authenticated routes, wrapped by a layout that verifies the session, plus `error.tsx`, `loading.tsx`, and `not-found.tsx`.
 - `app/(auth)/sign-in` — public Google sign-in page.
 - `/` — redirects to `/projects`
-- `/projects` — client list on phones; the first project on desktop, beside the sidebar from `projects/layout.tsx`
+- `/projects` — project list on phones; the first project on desktop, beside the sidebar from `projects/layout.tsx`, or `FirstProject` when there are none. The app says "project" everywhere (nav, list, empty states); the client's name is what each row shows.
 - `/projects/[id]` — project overview, rendered by `[id]/layout.tsx` so it stays mounted behind flows. Its `page.tsx` is intentionally empty.
-- Flows, each rendered in `FlowPanel`: `/projects/new`, `/projects/[id]/edit`, `/projects/[id]/log` (`?type=furniture` skips the type question), `/projects/[id]/items/[itemId]`, `/projects/[id]/invoices/new`, `/projects/[id]/invoices/[invoiceId]`
+- Flows, each rendered in `FlowPanel`: `/projects/new`, `/projects/[id]/edit`, `/projects/[id]/log`, labelled **Add** (`?type=hours|furniture|charge` skips the type question; `parseLogType` in `log/log-types.ts`), `/projects/[id]/items/[itemId]`, `/projects/[id]/invoices/new`, `/projects/[id]/invoices/[invoiceId]`
 - `/earnings` — money received by month and by client
 - `/settings` — Profile (name and business details) / Invoices tabs in one form (`?tab=` picks the first tab). The invoice style picker saves instantly; everything else saves with the form.
 - `/admin` — admin-only account list with impersonation
@@ -152,11 +152,14 @@ No test, lint, or format scripts exist.
 
 - "How Maison works" is a paged walkthrough in `components/features/guide/`. Steps live in `GUIDE_STEPS` (`guide-steps.tsx`), each with an illustration built from app tokens that animates in piece by piece (`motion-safe:` only; steps slide with `animate-step-next`/`-back`); add a step by adding an entry, and keep each body short enough to fit a phone.
 - `GuideProvider` in `app/(app)/layout.tsx` opens it automatically while `account_settings.guide_seen_at` is null, and closing that automatic opening calls `markGuideSeen`. Never while impersonating. Accounts that existed before the guide shipped were backfilled as seen.
-- `useGuide().openGuide()` reopens it at any time: the account menu's **Tutorial** item and the empty client list use it.
+- `useGuide().openGuide()` reopens it at any time: the account menu's **Tutorial** item, the empty project list, and the desktop `FirstProject` panel use it.
 
 ## Lists
 
 - Project lists live in `components/features/projects/ProjectLists.tsx`. Each item appears in exactly one list.
+- The Time list shows only work waiting to be invoiced; billed time lives on its invoice. Invoiced furniture stays listed (delivery continues) and says which invoice it is on ("On #N").
+- Logged hours are typed or stepped (±0.5) in `HoursStep`, bounded by `MAX_HOURS` and rounded to the hundredth as `HoursField` saves them.
+- Retail price is reference only and never billed; it sits on the second furniture step and under **More details** when editing.
 - Rows must be keyboard reachable through a real button or link, not only a row click.
 
 ## Styling

@@ -122,7 +122,7 @@ Each branch follows the AGENTS.md workflow: its own treehouse worktree (`treehou
 - `ProjectOverview`: the Time column gets "Log time" (`?type=hours`) beside Furniture's "Add a piece", on desktop and in the phone tab.
 - `ClientList`: "New project" becomes an `outline` `sm` button with a `Plus` icon.
 
-**3d. Show invoiced time.**
+**3d. Show invoiced time.** *Dropped after review: the user preferred the Time list to show only pending work. Invoiced furniture keeps the "On #N" wording.*
 - New `buildWorkList(project)` in `lib/domain/billing.ts`: all charges, pending first (same sort as now), then invoiced ones newest first, each with `invoiceId`.
 - `TimeList` renders invoiced rows muted, with the detail "On #1043". It gets the invoice numbers from a map built from the `invoices` prop.
 - `FurnitureList` uses the same "On #1043" wording.
