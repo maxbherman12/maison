@@ -26,7 +26,7 @@ export default async function AdminPage() {
         <p className="mt-3 text-sm text-muted-foreground">
           {impersonationEnabled
             ? 'View another account to see exactly what they see. Impersonation lasts up to one hour; use “Return to admin” to come back.'
-            : 'IMPERSONATE_USER controls the active account in this environment. Change it and restart the dev server to switch accounts.'}
+            : 'This environment signs everyone in as a fixed account (IMPERSONATE_USER locally, the test account on previews), so viewing other accounts is off.'}
         </p>
         <div className="mt-8">
           <AdminUsers

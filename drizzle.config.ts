@@ -1,7 +1,9 @@
 import { defineConfig } from 'drizzle-kit';
+import { databaseUrl } from './lib/db/url';
 
 // drizzle-kit does not read .env.local on its own, so load it here. The app
 // only needs DATABASE_URL, which lives in .env.local alongside the rest.
+// On Vercel Preview, databaseUrl() returns PREVIEW_DATABASE_URL instead.
 try {
   process.loadEnvFile('.env.local');
 } catch {
@@ -13,6 +15,6 @@ export default defineConfig({
   out: './lib/db/migrations',
   dialect: 'postgresql',
   dbCredentials: {
-    url: process.env.DATABASE_URL!,
+    url: databaseUrl()!,
   },
 });

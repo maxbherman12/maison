@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 interface AdminUsersProps {
   users: AccountSummary[];
   currentUserId: string;
-  /** False while IMPERSONATE_USER controls the dev session. */
+  /** False while the environment signs in as a fixed account (dev or preview). */
   impersonationEnabled?: boolean;
 }
 
@@ -106,7 +106,7 @@ export function AdminUsers({
                   disabled={disabled}
                   title={
                     !impersonationEnabled
-                      ? 'IMPERSONATE_USER controls the active account in this environment.'
+                      ? 'This environment signs everyone in as a fixed account.'
                       : undefined
                   }
                   onClick={() => handleImpersonate(account.id)}
