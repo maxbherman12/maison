@@ -95,7 +95,7 @@ export function ProjectOverview({
           >
             <ChevronLeft className="size-5" aria-hidden="true" />
           </Link>
-          <h1 className="min-w-0 truncate font-serif text-heading font-normal md:text-amount">
+          <h1 className="line-clamp-2 min-w-0 font-serif text-heading font-normal break-words md:text-amount">
             {project.client}
           </h1>
           <Link
@@ -130,9 +130,11 @@ export function ProjectOverview({
               </p>
               <p className="text-label opacity-85">
                 {standing.label}
-                {standing.kind === 'awaiting' && standing.overdueCents > 0 && (
-                  <b className="font-medium">
-                    {' '}· {formatMoneyWhole(standing.overdueCents)} overdue
+                {standing.overdueCents > 0 && (
+                  // Its own line on phones, so the label never crowds the project name.
+                  <b className="font-medium max-md:block">
+                    <span className="max-md:hidden"> · </span>
+                    {formatMoneyWhole(standing.overdueCents)} overdue
                   </b>
                 )}
               </p>

@@ -13,14 +13,15 @@ export interface ProjectBalance {
 }
 
 export type Standing =
-  | { kind: 'ready'; amountCents: number; label: string }
+  | { kind: 'ready'; amountCents: number; label: string; overdueCents: number }
   | { kind: 'awaiting'; amountCents: number; label: string; overdueCents: number }
   | { kind: 'paid'; label: string };
 
 /**
  * The one thing to say about a project's money, most actionable first: work
- * to invoice, then invoices to collect, then nothing owed. The client list and
- * the project header both use it, so they cannot disagree.
+ * to invoice, then invoices to collect, then nothing owed. Overdue rides along
+ * with either headline, so it is never hidden behind work to invoice. The
+ * client list and the project header both use it, so they cannot disagree.
  */
 export function projectStanding(balance: ProjectBalance): Standing {
   if (balance.outstandingCents > 0) {
@@ -28,6 +29,7 @@ export function projectStanding(balance: ProjectBalance): Standing {
       kind: 'ready',
       amountCents: balance.outstandingCents,
       label: 'ready to invoice',
+      overdueCents: balance.overdueCents,
     };
   }
   if (balance.awaitingCents > 0) {

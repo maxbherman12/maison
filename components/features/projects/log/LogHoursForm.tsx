@@ -64,8 +64,9 @@ export function HoursStep({
     <>
       <FlowBody>
         {header}
-        <h2 className="pt-3 pb-2.5 font-serif text-heading font-normal">
-          How long at {project.client}?
+        <p className="pt-3 text-label text-muted-foreground">{project.client}</p>
+        <h2 className="pb-2.5 font-serif text-heading font-normal">
+          How long did you work?
         </h2>
         <input
           aria-label="Hours"

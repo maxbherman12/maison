@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -99,9 +99,20 @@ export function ProjectForm({
         )}
         {/* `contents` keeps the grid layout; `disabled` locks every field at once. */}
         <fieldset disabled={archived} className="contents">
-          <div className="grid gap-2.5">
-            <div className="grid grid-cols-2 gap-4">
-              <TextField label="Client name" {...register('client')} error={errors.client} />
+          <div className="grid gap-6">
+            <FormSection legend="Client">
+              <TextField label="Name" {...register('client')} error={errors.client} />
+              {/* Full width: addresses run long, and a cut-off one is hard to check. */}
+              <TextField
+                label="Email"
+                type="email"
+                inputMode="email"
+                autoComplete="off"
+                placeholder="Optional"
+                autoFocus={focusEmail}
+                {...register('clientEmail')}
+                error={errors.clientEmail}
+              />
               <TextField
                 label="Phone"
                 type="tel"
@@ -111,49 +122,44 @@ export function ProjectForm({
                 {...register('clientPhone')}
                 error={errors.clientPhone}
               />
-            </div>
-            {/* Full width: addresses run long, and a cut-off one is hard to check. */}
-            <TextField
-              label="Client email"
-              type="email"
-              inputMode="email"
-              autoComplete="off"
-              placeholder="Optional"
-              autoFocus={focusEmail}
-              {...register('clientEmail')}
-              error={errors.clientEmail}
-            />
-            <TextField label="Project" {...register('name')} error={errors.name} />
-            <TextField
-              label="Address"
-              placeholder="Optional"
-              {...register('address')}
-              error={errors.address}
-            />
-            <div className="grid grid-cols-2 gap-4">
+            </FormSection>
+
+            <FormSection legend="Project">
+              <TextField label="Name" {...register('name')} error={errors.name} />
               <TextField
-                label="Hourly rate"
-                type="number"
-                step="0.01"
-                inputMode="decimal"
-                prefix="$"
-                {...register('hourlyRate')}
-                error={errors.hourlyRate}
+                label="Address"
+                placeholder="Optional"
+                {...register('address')}
+                error={errors.address}
               />
-              <TextField
-                label="Furniture markup (%)"
-                type="number"
-                step="0.01"
-                min={0}
-                inputMode="decimal"
-                {...register('markup')}
-                error={errors.markup}
-              />
-            </div>
+            </FormSection>
+
+            <FormSection legend="Billing">
+              <div className="grid grid-cols-2 gap-4">
+                <TextField
+                  label="Hourly rate"
+                  type="number"
+                  step="0.01"
+                  inputMode="decimal"
+                  prefix="$"
+                  {...register('hourlyRate')}
+                  error={errors.hourlyRate}
+                />
+                <TextField
+                  label="Furniture markup (%)"
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  inputMode="decimal"
+                  {...register('markup')}
+                  error={errors.markup}
+                />
+              </div>
+            </FormSection>
 
             <fieldset>
-              <legend className="text-label text-muted-foreground">Wall color</legend>
-              <div className="mt-3 grid grid-cols-8 gap-1">
+              <legend className="pb-1.5 text-label font-medium text-foreground">Wall color</legend>
+              <div className="mt-1.5 grid grid-cols-8 gap-1">
                 {PAINT_NAMES.map((name) => (
                   <label
                     key={name}
@@ -191,6 +197,16 @@ export function ProjectForm({
         )}
       </FlowFooter>
     </form>
+  );
+}
+
+/** A titled group of fields, styled as a list section heading. */
+function FormSection({ legend, children }: { legend: string; children: ReactNode }) {
+  return (
+    <fieldset className="grid gap-2.5">
+      <legend className="pb-1.5 text-label font-medium text-foreground">{legend}</legend>
+      {children}
+    </fieldset>
   );
 }
 
