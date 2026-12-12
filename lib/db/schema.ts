@@ -81,6 +81,8 @@ export const projects = pgTable(
     // Default markup on this project's furniture, in basis points.
     markupBps: integer('markup_bps').notNull().default(0),
     paint: paint('paint').notNull().default('verdigris'),
+    // What the client means to spend on the project, if they said.
+    budgetCents: integer('budget_cents'),
     createdAt: createdAt(),
     // Set when the designer files a finished project away. Archived projects
     // keep their invoices and still count in Earnings.
@@ -89,6 +91,10 @@ export const projects = pgTable(
   (table) => [
     index('projects_owner_id_idx').on(table.ownerId),
     check('projects_hourly_rate_positive', sql`${table.hourlyRateCents} > 0`),
+    check(
+      'projects_budget_positive',
+      sql`${table.budgetCents} is null or ${table.budgetCents} > 0`
+    ),
     check(
       'projects_markup_valid',
       sql`${table.markupBps} between 0 and ${sql.raw(String(MAX_MARKUP_BPS))}`

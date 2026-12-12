@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, Pencil } from 'lucide-react';
 import { buildBillableItems, totalCents } from '@/lib/domain/billing';
+import { budgetStanding, type BudgetStanding } from '@/lib/domain/budget';
 import { formatMoneyWhole } from '@/lib/domain/money';
 import { paintStyle } from '@/lib/domain/paints';
 import { invoiceBalance, projectStanding } from '@/lib/domain/standing';
@@ -58,6 +59,11 @@ export function ProjectOverview({
     </span>
   );
   const addPiece = addLink('furniture', 'Add a piece');
+
+  const budget = budgetStanding(
+    project.budgetCents,
+    outstanding + invoices.reduce((sum, invoice) => sum + invoice.totalCents, 0)
+  );
 
   const standing = projectStanding({
     outstandingCents: outstanding,
@@ -163,6 +169,7 @@ export function ProjectOverview({
               {actions('onPaintOutline', 'onPaint')}
             </div>
           </div>
+          {budget && <BudgetBar budget={budget} />}
           {!archived && <RunningTimerBar projectId={project.id} />}
         </header>
       </WallTransition>
@@ -218,6 +225,31 @@ export function ProjectOverview({
       <footer className="flex shrink-0 gap-2.5 px-5 pt-2.5 pb-[max(1.125rem,env(safe-area-inset-bottom))] md:hidden">
         {actions('outline', 'default')}
       </footer>
+    </div>
+  );
+}
+
+/** How much of the budget is committed, as a thin line on the wall. */
+function BudgetBar({ budget }: { budget: BudgetStanding }) {
+  return (
+    <div className="col-span-2 flex items-center gap-3 pt-3">
+      <span
+        role="meter"
+        aria-label="Budget used"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(budget.fill * 100)}
+        className="relative h-[3px] flex-1 bg-primary-foreground/25"
+      >
+        <span
+          className="absolute inset-y-0 left-0 origin-left bg-primary-foreground motion-safe:animate-fill-x"
+          style={{ width: `${budget.fill * 100}%`, animationDelay: '200ms' }}
+        />
+      </span>
+      {/* Over budget is said in bold, not red: red is for overdue and delete. */}
+      <span className={cn('shrink-0 text-label tabular-nums', budget.over ? 'font-medium' : 'opacity-85')}>
+        {budget.label}
+      </span>
     </div>
   );
 }
