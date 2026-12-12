@@ -27,7 +27,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Toast, useNotice } from '@/components/ui/toast';
-import { InvoiceDocument } from './InvoiceDocument';
+import { InvoiceDocument, PAPER } from './InvoiceDocument';
 import { useInvoiceHandoff } from './useInvoiceHandoff';
 
 const CONFIRMATIONS = {
@@ -157,61 +157,68 @@ export function InvoiceDetailView({
         <div>
           <FlowBack href={closeHref} />
         </div>
-        <InvoiceDocument
-          label={`Invoice ${number}`}
-          style={invoice.style}
-          from={{ name: invoice.fromName, details: invoice.fromDetails }}
-          paymentNote={invoice.paymentNote}
-          billTo={{
-            client: invoice.clientName,
-            project: invoice.projectName,
-            address: invoice.address,
-          }}
-          side={
-            <>
-              Issued
-              <b className="block text-base font-medium text-foreground">
-                {formatDate(invoice.createdAt)}
-              </b>
-              <span
-                className={cn(
-                  'inline-flex items-center gap-1.5',
-                  status === 'Overdue' && 'text-destructive'
-                )}
-              >
-                {status === 'Overdue' && (
-                  <i className="size-2 bg-destructive" aria-hidden="true" />
-                )}
-                {statusLine(invoice, status)}
-              </span>
-              {previousStep && (
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => setConfirming({ step: previousStep })}
-                  className="block min-h-8 w-full text-right underline underline-offset-3"
+        <div className={PAPER}>
+          <InvoiceDocument
+            label={`Invoice ${number}`}
+            stamp={
+              status === 'Paid'
+                ? { label: 'Paid', detail: formatDate(invoice.paidAt) }
+                : undefined
+            }
+            style={invoice.style}
+            from={{ name: invoice.fromName, details: invoice.fromDetails }}
+            paymentNote={invoice.paymentNote}
+            billTo={{
+              client: invoice.clientName,
+              project: invoice.projectName,
+              address: invoice.address,
+            }}
+            side={
+              <>
+                Issued
+                <b className="block text-base font-medium text-foreground">
+                  {formatDate(invoice.createdAt)}
+                </b>
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1.5',
+                    status === 'Overdue' && 'text-destructive'
+                  )}
                 >
-                  {CONFIRMATIONS[previousStep].label}
-                </button>
-              )}
-            </>
-          }
-          totalCents={invoice.totalCents}
-        >
-          {invoice.lineItems.map((item) => (
-            <div key={item.id} className="flex items-center gap-3 py-1.5">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{item.title}</span>
-                <span className="block text-label text-muted-foreground">
-                  {BILLABLE_KIND_LABELS[item.kind]}
+                  {status === 'Overdue' && (
+                    <i className="size-2 bg-destructive" aria-hidden="true" />
+                  )}
+                  {statusLine(invoice, status)}
                 </span>
-              </span>
-              <span className="shrink-0 tabular-nums">
-                {formatMoney(item.amountCents)}
-              </span>
-            </div>
-          ))}
-        </InvoiceDocument>
+                {previousStep && (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => setConfirming({ step: previousStep })}
+                    className="block min-h-8 w-full text-right underline underline-offset-3"
+                  >
+                    {CONFIRMATIONS[previousStep].label}
+                  </button>
+                )}
+              </>
+            }
+            totalCents={invoice.totalCents}
+          >
+            {invoice.lineItems.map((item) => (
+              <div key={item.id} className="flex items-center gap-3 py-1.5">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{item.title}</span>
+                  <span className="block text-label text-muted-foreground">
+                    {BILLABLE_KIND_LABELS[item.kind]}
+                  </span>
+                </span>
+                <span className="shrink-0 tabular-nums">
+                  {formatMoney(item.amountCents)}
+                </span>
+              </div>
+            ))}
+          </InvoiceDocument>
+        </div>
         {canEmail && (
           <p className="mt-3 text-label text-muted-foreground">
             {clientEmail ? (

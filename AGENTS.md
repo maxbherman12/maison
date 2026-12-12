@@ -173,6 +173,11 @@ No test, lint, or format scripts exist.
 - A paint has two roles. `bg-primary` is the wall: painted surfaces with `text-primary-foreground` on them. `paint-accent` (`bg-paint-accent`, `text-paint-accent`) is the paint as a mark on white — tab underlines, progress, status pips, the hours figure, checked boxes — and each paint's `accent` in `lib/domain/paints.ts` must reach 4.5:1 on white. Never put `bg-primary`/`text-primary` directly on white.
 - List section headings are `text-label font-medium text-foreground`; metadata beneath them stays `text-muted-foreground`.
 - Each client owns a paint from `lib/domain/paints.ts`. `paintStyle(paint)` overrides `--primary` on a wrapper, so `bg-primary` and default buttons inside take that color. Portalled content needs its own wrapper, which is why `FlowPanel` takes `paint`.
+- Motion lives in `globals.css` (`--ease-gallery`, `animate-*`) and is always `motion-safe:`; reduced motion also switches off view transitions.
+- The wall's paint glides between projects on desktop: `PaintPane` (in `projects/layout.tsx`) wears the routed project's paint and animates it, because `--primary`, `--primary-foreground`, and `--paint-accent` are registered with `@property`. `ProjectOverview` marks its root `data-paint-scope`, and on desktop that scope inherits the pane's paint. The projects loading state is painted too, so the colour changes the moment a project is chosen.
+- On phones a project's list stripe grows into its wall through React's `<ViewTransition>` (`WallTransition`, shared name `wall-<id>`). A name may be mounted only once, so only the visible copies opt in (`morph` on the phone `ClientList` and the routed `ProjectOverview`).
+- Amounts that change in place roll to their new value with `CountUp` (`components/ui/count-up.tsx`); it renders the real value first, so there is no flash.
+- `Toast` takes an optional `action` (Undo after a furniture status move).
 - Use `cn()` from `@/lib/utils` (`clsx` + `tailwind-merge`) for class merging.
 - Icons from `lucide-react`.
 - Path alias `@/*` → `./*`.

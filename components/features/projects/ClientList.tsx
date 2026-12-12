@@ -11,9 +11,17 @@ import { projectStanding } from '@/lib/domain/standing';
 import type { ProjectListItem } from '@/lib/domain/types';
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
+import { WallTransition } from './WallTransition';
 
 /** Every project and where its money stands. The whole list on phones, a sidebar on desktop. */
-export function ClientList({ projects }: { projects: ProjectListItem[] }) {
+export function ClientList({
+  projects,
+  morph = false,
+}: {
+  projects: ProjectListItem[];
+  /** The phone list: its stripes grow into the project's wall. */
+  morph?: boolean;
+}) {
   const { id } = useParams<{ id?: string }>();
   const active = projects.filter((project) => !project.archivedAt);
   const archived = projects.filter((project) => project.archivedAt);
@@ -55,6 +63,7 @@ export function ClientList({ projects }: { projects: ProjectListItem[] }) {
                 index={index}
                 current={project.id === id}
                 shown={project.id === shownId}
+                morph={morph}
               />
             ))}
           </ul>
@@ -75,6 +84,7 @@ export function ClientList({ projects }: { projects: ProjectListItem[] }) {
                     index={index}
                     current={project.id === id}
                     shown={project.id === shownId}
+                    morph={morph}
                   />
                 ))}
               </ul>
@@ -91,8 +101,10 @@ function ProjectRow({
   index,
   current,
   shown,
+  morph,
 }: {
   project: ProjectListItem;
+  morph: boolean;
   index: number;
   /** The open route's project. */
   current: boolean;
@@ -112,11 +124,13 @@ function ProjectRow({
           shown && 'md:bg-muted'
         )}
       >
-        <span
-          aria-hidden="true"
-          className="h-11 w-3.5 shrink-0"
-          style={{ background: PAINTS[project.paint].color }}
-        />
+        <WallTransition id={project.id} enabled={morph}>
+          <span
+            aria-hidden="true"
+            className="h-11 w-3.5 shrink-0"
+            style={{ background: PAINTS[project.paint].color }}
+          />
+        </WallTransition>
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 block font-serif text-name break-words md:text-title">
             {project.client}

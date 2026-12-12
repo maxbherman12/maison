@@ -11,10 +11,12 @@ import type { InvoiceListItem, ProjectDetail } from '@/lib/domain/types';
 import { cn } from '@/lib/utils';
 import { AccountMenu } from '@/components/features/auth/AccountMenu';
 import { buttonVariants } from '@/components/ui/button';
+import { CountUp } from '@/components/ui/count-up';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import type { LogType } from './log/log-types';
 import { FurnitureList, InvoiceList, TimeList } from './ProjectLists';
 import { RestoreProjectButton } from './RestoreProject';
+import { WallTransition } from './WallTransition';
 
 type ProjectTab = 'time' | 'furniture' | 'invoices';
 
@@ -25,9 +27,12 @@ type ProjectTab = 'time' | 'furniture' | 'invoices';
 export function ProjectOverview({
   project,
   invoices,
+  morph = false,
 }: {
   project: ProjectDetail;
   invoices: InvoiceListItem[];
+  /** The routed project page: on phones its wall is where the stripe lands. */
+  morph?: boolean;
 }) {
   const [tab, setTab] = useState<ProjectTab>('time');
   const base = `/projects/${project.id}`;
@@ -85,66 +90,74 @@ export function ProjectOverview({
     );
 
   return (
-    <div style={paintStyle(project.paint)} className="flex min-h-0 flex-1 flex-col">
-      <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] gap-x-3 bg-primary px-6 pt-[max(0.5rem,env(safe-area-inset-top))] pb-3.5 text-primary-foreground motion-safe:animate-paint-down md:items-end md:px-8 md:py-6">
-        <div className="col-span-2 flex items-center gap-0.5 md:col-span-1">
-          <Link
-            href="/projects"
-            aria-label="All projects"
-            className="-ml-2.5 flex size-11 shrink-0 items-center justify-center md:hidden"
-          >
-            <ChevronLeft className="size-5" aria-hidden="true" />
-          </Link>
-          <h1 className="line-clamp-2 min-w-0 font-serif text-heading font-normal break-words md:text-amount">
-            {project.client}
-          </h1>
-          <Link
-            href={`${base}/edit`}
-            aria-label="Edit project details"
-            title="Edit project details"
-            className="flex size-11 shrink-0 items-center justify-center opacity-85 hover:opacity-100"
-          >
-            <Pencil className="size-3.5" aria-hidden="true" />
-          </Link>
-          <AccountMenu className="-mr-2.5 ml-auto text-inherit md:hidden" />
-        </div>
-
-        <p className="min-w-0 self-end pl-[26px] text-label opacity-85 md:col-start-1 md:row-start-2 md:pl-0">
-          <span className="block truncate md:inline">
-            {project.name}
-            {project.archivedAt && <b className="font-medium"> · Archived</b>}
-          </span>
-          <span className="max-md:hidden"> · {project.address && `${project.address} · `}</span>
-          <span className="block md:inline">
-            {formatMoneyWhole(project.hourlyRateCents)} an hour
-          </span>
-        </p>
-
-        <div className="text-right md:col-start-2 md:row-span-2 md:row-start-1">
-          {standing.kind === 'paid' ? (
-            <p className="font-serif text-name max-md:leading-none">{standing.label}</p>
-          ) : (
-            <>
-              <p className="font-serif text-name tabular-nums md:text-amount max-md:leading-none">
-                {formatMoneyWhole(standing.amountCents)}
-              </p>
-              <p className="text-label opacity-85">
-                {standing.label}
-                {standing.overdueCents > 0 && (
-                  // Its own line on phones, so the label never crowds the project name.
-                  <b className="font-medium max-md:block">
-                    <span className="max-md:hidden"> · </span>
-                    {formatMoneyWhole(standing.overdueCents)} overdue
-                  </b>
-                )}
-              </p>
-            </>
-          )}
-          <div className="hidden gap-2 pt-3 md:flex md:w-64">
-            {actions('onPaintOutline', 'onPaint')}
+    <div
+      data-paint-scope
+      style={paintStyle(project.paint)}
+      className="flex min-h-0 flex-1 flex-col"
+    >
+      <WallTransition id={project.id} enabled={morph}>
+        <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] gap-x-3 bg-primary px-6 pt-[max(0.5rem,env(safe-area-inset-top))] pb-3.5 text-primary-foreground md:items-end md:px-8 md:py-6">
+          <div className="col-span-2 flex items-center gap-0.5 md:col-span-1">
+            <Link
+              href="/projects"
+              aria-label="All projects"
+              className="-ml-2.5 flex size-11 shrink-0 items-center justify-center md:hidden"
+            >
+              <ChevronLeft className="size-5" aria-hidden="true" />
+            </Link>
+            <h1 className="line-clamp-2 min-w-0 font-serif text-heading font-normal break-words md:text-amount">
+              {project.client}
+            </h1>
+            <Link
+              href={`${base}/edit`}
+              aria-label="Edit project details"
+              title="Edit project details"
+              className="flex size-11 shrink-0 items-center justify-center opacity-85 hover:opacity-100"
+            >
+              <Pencil className="size-3.5" aria-hidden="true" />
+            </Link>
+            <AccountMenu className="-mr-2.5 ml-auto text-inherit md:hidden" />
           </div>
-        </div>
-      </header>
+
+          <p className="min-w-0 self-end pl-[26px] text-label opacity-85 md:col-start-1 md:row-start-2 md:pl-0">
+            <span className="block truncate md:inline">
+              {project.name}
+              {project.archivedAt && <b className="font-medium"> · Archived</b>}
+            </span>
+            <span className="max-md:hidden"> · {project.address && `${project.address} · `}</span>
+            <span className="block md:inline">
+              {formatMoneyWhole(project.hourlyRateCents)} an hour
+            </span>
+          </p>
+
+          <div className="text-right md:col-start-2 md:row-span-2 md:row-start-1">
+            {standing.kind === 'paid' ? (
+              <p className="font-serif text-name max-md:leading-none">{standing.label}</p>
+            ) : (
+              <>
+                <CountUp
+                  value={standing.amountCents}
+                  format={formatMoneyWhole}
+                  className="block font-serif text-name tabular-nums md:text-amount max-md:leading-none"
+                />
+                <p className="text-label opacity-85">
+                  {standing.label}
+                  {standing.overdueCents > 0 && (
+                    // Its own line on phones, so the label never crowds the project name.
+                    <b className="font-medium max-md:block">
+                      <span className="max-md:hidden"> · </span>
+                      {formatMoneyWhole(standing.overdueCents)} overdue
+                    </b>
+                  )}
+                </p>
+              </>
+            )}
+            <div className="hidden gap-2 pt-3 md:flex md:w-64">
+              {actions('onPaintOutline', 'onPaint')}
+            </div>
+          </div>
+        </header>
+      </WallTransition>
 
       <SegmentedTabs
         ariaLabel="Project lists"

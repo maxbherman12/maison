@@ -14,6 +14,60 @@
   }
 }
 
+/*
+ * Typed paint variables, so a change of paint can animate. `PaintPane` sets
+ * them on the pane beside the project list; `.paint-glide` animates them.
+ */
+@property --primary {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #16171a;
+}
+@property --primary-foreground {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --paint-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #16171a;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .paint-glide {
+    transition:
+      --primary 0.7s var(--ease-gallery),
+      --primary-foreground 0.7s var(--ease-gallery),
+      --paint-accent 0.7s var(--ease-gallery);
+  }
+}
+
+/* On desktop the open project follows the pane's gliding paint instead of
+   setting its own; `!important` is what lets the pane win over the inline
+   `paintStyle`, and only here. */
+@media (width >= 48rem) {
+  .paint-glide [data-paint-scope] {
+    --primary: inherit !important;
+    --primary-foreground: inherit !important;
+    --paint-accent: inherit !important;
+  }
+}
+
+/* Phones: a project's list stripe grows into its wall (`WallTransition`). */
+::view-transition-group(.wall-morph) {
+  animation-duration: 0.5s;
+  animation-timing-function: var(--ease-gallery);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
 @theme inline {
   --font-sans: var(--font-jost), 'Avenir Next', 'Century Gothic', sans-serif;
   --font-serif: var(--font-marcellus), Optima, Georgia, serif;

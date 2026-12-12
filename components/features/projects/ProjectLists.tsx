@@ -130,7 +130,12 @@ function StatusPips({ status }: { status: FurnitureStatus }) {
       {FURNITURE_STATUSES.map((stage, index) => (
         <i
           key={stage}
-          className={cn('h-[3px] w-3.25', index <= reached ? 'bg-paint-accent' : 'bg-border')}
+          // Each pip changes a beat after the one before, so a move reads as progress.
+          style={{ transitionDelay: `${index * 70}ms` }}
+          className={cn(
+            'h-[3px] w-3.25 motion-safe:transition-colors motion-safe:duration-300',
+            index <= reached ? 'bg-paint-accent' : 'bg-border'
+          )}
         />
       ))}
     </span>
@@ -147,7 +152,7 @@ export function FurnitureList({
   /** An archived project: rows show but do not open, and status is fixed. */
   readOnly?: boolean;
 }) {
-  const [notice, setNotice] = useNotice();
+  const [notice, setNotice] = useNotice(5000);
   const [, startTransition] = useTransition();
   const [furniture, moveOptimistically] = useOptimistic(
     project.furniture,
@@ -157,11 +162,25 @@ export function FurnitureList({
       )
   );
 
-  const move = (id: string, status: FurnitureStatus) =>
+  /** Moves a piece; `undoTo` offers the way back in a toast. */
+  const move = (id: string, status: FurnitureStatus, undoTo?: FurnitureStatus) =>
     startTransition(async () => {
       moveOptimistically({ id, status });
       const result = await moveFurniture(id, status);
-      if (!result.ok) setNotice({ tone: 'error', text: result.error });
+      if (!result.ok) {
+        setNotice({ tone: 'error', text: result.error });
+        return;
+      }
+      const name = furniture.find((item) => item.id === id)?.name;
+      setNotice(
+        undoTo && name
+          ? {
+              tone: 'success',
+              text: `${name} · ${FURNITURE_STATUS_LABELS[status]}`,
+              action: { label: 'Undo', onClick: () => move(id, undoTo) },
+            }
+          : null
+      );
     });
 
   if (furniture.length === 0) return <Empty>No furniture yet.</Empty>;
@@ -206,7 +225,9 @@ export function FurnitureList({
                   {FURNITURE_STATUSES.map((status) => (
                     <DropdownMenuItem
                       key={status}
-                      onClick={() => move(item.id, status)}
+                      onClick={() =>
+                        status !== item.status && move(item.id, status, item.status)
+                      }
                     >
                       <span className="flex-1">
                         {FURNITURE_STATUS_LABELS[status]}
@@ -222,7 +243,7 @@ export function FurnitureList({
           </li>
         ))}
       </ul>
-      <Toast notice={notice} />
+      <Toast notice={notice} onDismiss={() => setNotice(null)} />
     </>
   );
 }

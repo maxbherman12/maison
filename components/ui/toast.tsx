@@ -7,6 +7,8 @@ import { cn } from '@/lib/utils';
 export interface Notice {
   tone: 'success' | 'error';
   text: string;
+  /** One follow-up, such as Undo. */
+  action?: { label: string; onClick: () => void };
 }
 
 /** Show a transient notice and clear it after `timeout` ms. */
@@ -22,8 +24,16 @@ export function useNotice(timeout = 2800) {
   return [notice, setNotice] as const;
 }
 
-export function Toast({ notice }: { notice: Notice | null }) {
+export function Toast({
+  notice,
+  onDismiss,
+}: {
+  notice: Notice | null;
+  /** Clears the notice once its action is used. */
+  onDismiss?: () => void;
+}) {
   if (!notice) return null;
+  const { action } = notice;
 
   return (
     <div
@@ -40,6 +50,18 @@ export function Toast({ notice }: { notice: Notice | null }) {
         <X className="size-4" />
       )}
       {notice.text}
+      {action && (
+        <button
+          type="button"
+          onClick={() => {
+            action.onClick();
+            onDismiss?.();
+          }}
+          className="pointer-events-auto -my-1.5 ml-2 min-h-9 font-medium underline underline-offset-3"
+        >
+          {action.label}
+        </button>
+      )}
     </div>
   );
 }

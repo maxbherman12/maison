@@ -15,6 +15,7 @@ export default async function ProjectLayout({
   return (
     <>
       <ProjectOverview
+        morph
         project={project}
         invoices={await services.invoices.list(project.id)}
       />

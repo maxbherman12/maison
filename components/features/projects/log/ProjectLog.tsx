@@ -13,6 +13,7 @@ import type { ProjectDetail } from '@/lib/domain/types';
 import { Confirmation } from '@/components/layout/Confirmation';
 import { FlowBack, FlowBody } from '@/components/layout/FlowPanel';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { CountUp } from '@/components/ui/count-up';
 import { LogChargeForm, LogFurnitureForm, type FurnitureStage } from './LogForms';
 import { HoursStep, TaskStep } from './LogHoursForm';
 import type { LogType } from './log-types';
@@ -174,9 +175,12 @@ function Saved({
     <Confirmation
       eyebrow={`Added to ${project.client}`}
       headline={
-        <p className="font-serif text-[clamp(4rem,22vw,6.5rem)] leading-none tabular-nums">
-          {formatMoneyWhole(saved.amountCents)}
-        </p>
+        <CountUp
+          value={saved.amountCents}
+          from={0}
+          format={formatMoneyWhole}
+          className="block font-serif text-[clamp(4rem,22vw,6.5rem)] leading-none tabular-nums"
+        />
       }
       detail={
         undo.error ??

@@ -5,6 +5,7 @@ import { totalByClient, type EarningsMonth } from '@/lib/domain/earnings';
 import { formatMoneyWhole, sumCents } from '@/lib/domain/money';
 import { PAINTS } from '@/lib/domain/paints';
 import { cn } from '@/lib/utils';
+import { CountUp } from '@/components/ui/count-up';
 
 /**
  * Money received by month and by project, plus what is still owed today.
@@ -45,7 +46,11 @@ export function EarningsView({
     <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
       <section className="px-6 pt-1.5 md:p-8">
         <p className="text-label text-muted-foreground">{heading}</p>
-        <p className="font-serif text-amount tabular-nums">{formatMoneyWhole(total)}</p>
+        <CountUp
+          value={total}
+          format={formatMoneyWhole}
+          className="block font-serif text-amount tabular-nums"
+        />
         <p className="text-label text-muted-foreground tabular-nums">
           Fees {formatMoneyWhole(fees)} · Product profit {formatMoneyWhole(productProfit)}
         </p>

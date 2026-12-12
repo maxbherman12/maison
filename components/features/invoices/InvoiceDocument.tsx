@@ -7,6 +7,9 @@ import { formatMoney } from '@/lib/domain/money';
 import type { InvoiceIssuer } from '@/lib/domain/settings';
 import { cn } from '@/lib/utils';
 
+/** On desktop the invoice sits on a sheet; phones are already sheet-sized. */
+export const PAPER = 'md:mt-2 md:border md:border-border md:px-5 md:pt-3 md:pb-5';
+
 /**
  * The on-screen invoice, shared by the draft, generated invoices, and the
  * style previews in settings. It reads the same style tokens as the PDF.
@@ -19,6 +22,7 @@ export function InvoiceDocument({
   side,
   totalCents,
   paymentNote = '',
+  stamp,
   children,
 }: {
   /** Beside the letterhead: the invoice number or "Draft". */
@@ -30,6 +34,8 @@ export function InvoiceDocument({
   side: ReactNode;
   totalCents: number;
   paymentNote?: string;
+  /** A rubber stamp beside the total, such as "Paid" and its date. */
+  stamp?: { label: string; detail: string };
   /** The line items. */
   children: ReactNode;
 }) {
@@ -117,17 +123,23 @@ export function InvoiceDocument({
       </div>
 
       {tokens.total === 'box' ? (
-        <div className="ml-auto flex w-full max-w-64 items-baseline justify-between border border-foreground px-3 py-2">
-          <span className="text-label text-muted-foreground">Total due</span>
-          <span className="font-serif text-name tabular-nums">
-            {formatMoney(totalCents)}
-          </span>
+        <div className="flex items-center justify-end gap-4">
+          {stamp && <Stamp {...stamp} />}
+          <div className="flex w-full max-w-64 items-baseline justify-between border border-foreground px-3 py-2">
+            <span className="text-label text-muted-foreground">Total due</span>
+            <span className="font-serif text-name tabular-nums">
+              {formatMoney(totalCents)}
+            </span>
+          </div>
         </div>
       ) : (
-        <div className="flex items-baseline justify-between border-t border-foreground pt-3">
+        <div className="flex items-center justify-between gap-4 border-t border-foreground pt-3">
           <span>Total</span>
-          <span className="font-serif text-name tabular-nums">
-            {formatMoney(totalCents)}
+          <span className="flex items-center gap-4">
+            {stamp && <Stamp {...stamp} />}
+            <span className="font-serif text-name tabular-nums">
+              {formatMoney(totalCents)}
+            </span>
           </span>
         </div>
       )}
@@ -141,5 +153,17 @@ export function InvoiceDocument({
         </div>
       )}
     </article>
+  );
+}
+
+/** A square rubber stamp in the paint's accent, set down at a slight angle. */
+function Stamp({ label, detail }: { label: string; detail: string }) {
+  return (
+    <span className="-rotate-6 border-2 border-paint-accent px-2 py-0.5 text-center text-paint-accent motion-safe:animate-pop">
+      <span className="block text-label font-semibold tracking-[0.2em] uppercase">
+        {label}
+      </span>
+      <span className="block text-[0.6875rem] leading-tight">{detail}</span>
+    </span>
   );
 }
