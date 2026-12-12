@@ -5,10 +5,12 @@ import Link from 'next/link';
 import { Check, ChevronDown, ChevronRight } from 'lucide-react';
 import { moveFurniture } from '@/lib/actions/furniture';
 import { buildBillableItems } from '@/lib/domain/billing';
-import { formatDate } from '@/lib/domain/dates';
+import { formatDate, todayLocal } from '@/lib/domain/dates';
 import {
+  deliveryNote,
   FURNITURE_STATUSES,
   FURNITURE_STATUS_LABELS,
+  groupByRoom,
   type FurnitureStatus,
 } from '@/lib/domain/furniture';
 import {
@@ -17,6 +19,7 @@ import {
   INVOICE_STATUS_LABELS,
 } from '@/lib/domain/invoices';
 import { formatMoney } from '@/lib/domain/money';
+import { furniturePhotoUrl } from '@/lib/domain/photos';
 import { furnitureBilledCents } from '@/lib/domain/pricing';
 import type { InvoiceListItem, ProjectDetail } from '@/lib/domain/types';
 import { cn } from '@/lib/utils';
@@ -184,15 +187,25 @@ export function FurnitureList({
     return <EmptyState art="furniture">No furniture yet.</EmptyState>;
   }
 
-  return (
-    <>
-      <ul>
-        {furniture.map((item) => (
-          <li key={item.id} className="flex items-center gap-2">
-            <ItemRow href={`/projects/${project.id}/items/${item.id}`} readOnly={readOnly}>
-              <RowText
-                title={item.name}
-                detail={[
+  const today = todayLocal();
+  const renderItem = (item: (typeof furniture)[number]) => {
+    const delivery = deliveryNote(item, today);
+    return (
+      <li key={item.id} className="flex items-center gap-2">
+        <ItemRow href={`/projects/${project.id}/items/${item.id}`} readOnly={readOnly}>
+          {item.photoVersion && (
+            <img
+              src={furniturePhotoUrl(item.id, item.photoVersion)}
+              alt=""
+              loading="lazy"
+              className="size-11 shrink-0 bg-muted object-cover"
+            />
+          )}
+          <RowText
+            title={item.name}
+            detail={
+              <>
+                {[
                   item.invoiceId
                     ? billedOn(invoiceNumbers, item.invoiceId)
                     : `${formatMoney(furnitureBilledCents(item, project.markupBps))} to invoice`,
@@ -200,48 +213,71 @@ export function FurnitureList({
                 ]
                   .filter(Boolean)
                   .join(' · ')}
-              />
-            </ItemRow>
-
-            {readOnly ? (
-              <span className="grid min-h-11 shrink-0 content-center justify-items-end gap-1 text-label whitespace-nowrap">
-                {FURNITURE_STATUS_LABELS[item.status]}
-                <StatusPips status={item.status} />
-              </span>
-            ) : (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  aria-label={`Status: ${FURNITURE_STATUS_LABELS[item.status]}. Change status`}
-                  className="grid min-h-11 shrink-0 content-center justify-items-end gap-1 text-label whitespace-nowrap"
-                >
-                  <span className="inline-flex items-center gap-[3px]">
-                    {FURNITURE_STATUS_LABELS[item.status]}
-                    <ChevronDown className="size-3" aria-hidden="true" />
+                {delivery && (
+                  <span className={cn('block', delivery.late && 'text-destructive')}>
+                    {delivery.text}
                   </span>
-                  <StatusPips status={item.status} />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  {FURNITURE_STATUSES.map((status) => (
-                    <DropdownMenuItem
-                      key={status}
-                      onClick={() =>
-                        status !== item.status && move(item.id, status, item.status)
-                      }
-                    >
-                      <span className="flex-1">
-                        {FURNITURE_STATUS_LABELS[status]}
-                      </span>
-                      {status === item.status && (
-                        <Check className="text-muted-foreground" aria-label="Current status" />
-                      )}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </li>
-        ))}
-      </ul>
+                )}
+              </>
+            }
+          />
+        </ItemRow>
+
+        {readOnly ? (
+          <span className="grid min-h-11 shrink-0 content-center justify-items-end gap-1 text-label whitespace-nowrap">
+            {FURNITURE_STATUS_LABELS[item.status]}
+            <StatusPips status={item.status} />
+          </span>
+        ) : (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label={`Status: ${FURNITURE_STATUS_LABELS[item.status]}. Change status`}
+              className="grid min-h-11 shrink-0 content-center justify-items-end gap-1 text-label whitespace-nowrap"
+            >
+              <span className="inline-flex items-center gap-[3px]">
+                {FURNITURE_STATUS_LABELS[item.status]}
+                <ChevronDown className="size-3" aria-hidden="true" />
+              </span>
+              <StatusPips status={item.status} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              {FURNITURE_STATUSES.map((status) => (
+                <DropdownMenuItem
+                  key={status}
+                  onClick={() =>
+                    status !== item.status && move(item.id, status, item.status)
+                  }
+                >
+                  <span className="flex-1">
+                    {FURNITURE_STATUS_LABELS[status]}
+                  </span>
+                  {status === item.status && (
+                    <Check className="text-muted-foreground" aria-label="Current status" />
+                  )}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </li>
+    );
+  };
+
+  return (
+    <>
+      {groupByRoom(furniture).map((group) =>
+        group.room === null ? (
+          <ul key="all">{group.items.map(renderItem)}</ul>
+        ) : (
+          <section key={group.room} aria-label={group.room} className="pt-2 first:pt-0">
+            <h3 className="flex items-baseline justify-between border-b border-border pb-1 text-label font-medium text-foreground">
+              {group.room}
+              <span className="font-normal text-muted-foreground">{group.items.length}</span>
+            </h3>
+            <ul>{group.items.map(renderItem)}</ul>
+          </section>
+        )
+      )}
       <Toast notice={notice} onDismiss={() => setNotice(null)} />
     </>
   );

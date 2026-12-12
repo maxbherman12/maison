@@ -25,7 +25,7 @@ All feature work happens in a treehouse worktree.
 ## Architecture (layered)
 
 ```
-app/                 → Next.js App Router. Server Components read through services. Only auth, the invoice PDF, and the invoice CSV export (`/api/exports/invoices`) remain in app/api.
+app/                 → Next.js App Router. Server Components read through services. Only auth, the invoice PDF, furniture photos, and the invoice CSV export (`/api/exports/invoices`) remain in app/api.
 lib/actions/         → 'use server' mutations: session → validate → service → revalidate → ActionResult
 lib/services/        → owner-bound business logic and Drizzle queries
 lib/invoices/pdf.ts  → invoice PDF rendering
@@ -95,6 +95,7 @@ No test, lint, or format scripts exist.
 - `lib/storage/vercel.ts` uses private `@vercel/blob` blobs. Used when `BLOB_DRIVER=vercel` or unset.
 - `lib/storage/index.ts` selects the driver; unknown values throw at startup.
 - Invoice PDFs are stored at `invoices/<ownerId>/<invoiceId>.pdf` and served by `GET /api/invoices/[invoiceId]/pdf`. Never expose a blob pathname or URL to the browser.
+- Furniture photos are resized in the browser (`resizePhoto`: JPEG, at most `PHOTO_MAX_EDGE` px, `MAX_PHOTO_BYTES`), sent to `setFurniturePhoto`, stored at `furniture/<ownerId>/<itemId>/<random>.jpg`, and served by `GET /api/furniture/[itemId]/photo?v=<photoVersion>` (private, immutable). `furniture_items.photo_pathname` never leaves the server: `FurnitureItem` (what the UI gets) carries `photoVersion`, a hash that changes with each photo; `FurnitureRecord` is the server-side row without it. Replacing, removing, or deleting a piece deletes the old blob. `next.config.mjs` raises the Server Action body limit to 4.5 MB for this.
 - `.data/` is gitignored.
 
 ## Local database setup
@@ -146,7 +147,7 @@ No test, lint, or format scripts exist.
 - Furniture bills its **client price**, resolved by `furniturePricing` in `lib/domain/pricing.ts`: a fixed `furniture_items.client_price_cents` wins; otherwise trade plus the piece's `markup_bps`; otherwise trade plus the project's `markup_bps` (`not null default 0`). The piece form pre-fills both markup and client price; `customMarkup`/`customPrice` record whether the designer changed them, and unchanged values save as null so they keep following the project. Markup is rounded half up to the cent once per piece; the `outstanding` SQL in `lib/services/projects.ts` uses the identical integer expression, so keep the two in step.
 - When the client paid the vendor directly, `furniture_items.exclude_trade` is true ("Exclude trade price" checked; off by default) and the piece bills only `max(client price − trade, 0)`. Its cost is 0, so the whole fee counts as product profit.
 - Generating an invoice freezes each piece's client price into `client_price_cents`. The billed amount is always derived from that price, trade, and `exclude_trade`, and all three are locked once invoiced. It also snapshots the designer's cost (trade, or 0 when the client paid) into `invoice_line_items.cost_cents`, which is what Earnings uses for product profit. Trade and margin never reach the PDF.
-- Invoiced items are locked: only furniture status can change. Services return a 409 for anything else.
+- Invoiced items are locked: only furniture status, room, expected date, and photo can change. Services return a 409 for anything else.
 - `InvoiceService.generate` is one transaction: lock per owner, lock the pending rows, recompute amounts from the database, allocate the number, snapshot the bill-to details and line items, render the PDF, upload, commit. The client only sends item ids.
 - Invoice numbers are integers per account, displayed with `formatInvoiceNumber`.
 - Invoice status is derived from `sent_at`, `due_at`, and `paid_at`. `due_at` is `sent_at` plus the account's `payment_terms_days`. Both steps are reversible from the invoice: `markUnsent` clears `sent_at` and `due_at` (unpaid only); `markUnpaid` clears `paid_at` and fills a missing `due_at` from `sent_at`. Display status with `INVOICE_STATUS_LABELS` (`Issued` reads "Not sent").
@@ -165,8 +166,9 @@ No test, lint, or format scripts exist.
 - Logged hours are typed or stepped (±0.5) in `HoursStep`, bounded by `MAX_HOURS` and rounded to the hundredth as `HoursField` saves them. Stopping a timer opens `/log?type=hours&timer=1`, pre-filled with the elapsed time rounded up to the quarter hour (`timerHours`) and the day it started.
 - The task step offers the project's five most recent time-entry titles (`ProjectDetail.recentTaskTitles`, billed ones included) as chips.
 - Each project column ends with one muted summary line (`lib/domain/summaries.ts`): hours and amount to invoice, pieces delivered, billed and paid.
-- **Needs attention** sits above the project list (`AttentionList`, `needsAttention` in `lib/domain/attention.ts`): overdue money, invoices not sent, work unbilled for 30 days, pieces to order, in that order, for active projects only. `projects.list()` supplies `unsentCount`, `toOrderCount`, and `oldestPendingOn`.
+- **Needs attention** sits above the project list (`AttentionList`, `needsAttention` in `lib/domain/attention.ts`): overdue money, invoices not sent, late deliveries, work unbilled for 30 days, pieces to order, in that order, for active projects only. `projects.list()` supplies `unsentCount`, `toOrderCount`, `lateCount`, and `oldestPendingOn`.
 - Retail price is reference only and never billed; it sits on the second furniture step and under **More details** when editing.
+- A piece has an optional photo (camera or library), `room`, and `expected_on`. Once any piece has a room, the furniture list groups under room headings (`groupByRoom`; pieces without one last, as "Other"), and the Room field suggests the project's rooms. Rows show the photo as a square thumbnail and "Arrives Dec 14", or in red "Late · was due Dec 2" (`deliveryNote`). Late pieces join Needs attention (`lateCount`). Status, room, expected date, and photo stay editable after invoicing (`updateFurnitureDelivery`); a photo never reaches the PDF.
 - Rows must be keyboard reachable through a real button or link, not only a row click.
 
 ## Styling

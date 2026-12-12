@@ -5,6 +5,17 @@ const dateFormatter = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
+const shortDateFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** "Dec 14": a `YYYY-MM-DD` date close enough that the year goes without saying. */
+export function formatShortDate(value: string): string {
+  return shortDateFormatter.format(new Date(value));
+}
+
 /**
  * Formats timestamps and plain `YYYY-MM-DD` dates in UTC, so server-rendered
  * and hydrated markup always match and a calendar date never shifts by a day.

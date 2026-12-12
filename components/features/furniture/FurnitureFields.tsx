@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { centsToInput, dollarsToCents, formatMoney } from '@/lib/domain/money';
 import {
@@ -287,13 +287,55 @@ export function FurnitureExtraFields() {
   );
 }
 
+/**
+ * Where the piece goes and when it arrives. Rooms already used on the project
+ * are offered as suggestions, so the list groups cleanly.
+ */
+export function FurnitureDeliveryFields({ rooms }: { rooms: readonly string[] }) {
+  const {
+    register,
+    formState: { errors },
+  } = useFormContext<{ room: string; expectedOn: string }>();
+  const listId = useId();
+
+  return (
+    <div className="grid grid-cols-2 gap-4">
+      <TextField
+        label="Room"
+        list={listId}
+        autoComplete="off"
+        {...register('room')}
+        error={errors.room}
+      />
+      <datalist id={listId}>
+        {rooms.map((room) => (
+          <option key={room} value={room} />
+        ))}
+      </datalist>
+      <TextField
+        label="Expected delivery"
+        type="date"
+        {...register('expectedOn')}
+        error={errors.expectedOn}
+      />
+    </div>
+  );
+}
+
 /** Every field on one screen, for editing a piece. */
-export function FurnitureFields({ projectMarkupBps }: { projectMarkupBps: number }) {
+export function FurnitureFields({
+  projectMarkupBps,
+  rooms,
+}: {
+  projectMarkupBps: number;
+  rooms: readonly string[];
+}) {
   return (
     <>
       <FurniturePieceFields />
       <FurniturePriceFields projectMarkupBps={projectMarkupBps} />
       <FurnitureStatusField />
+      <FurnitureDeliveryFields rooms={rooms} />
       <details>
         <summary className="flex min-h-8 cursor-pointer items-center text-label underline underline-offset-3">
           More details

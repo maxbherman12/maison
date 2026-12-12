@@ -1,7 +1,7 @@
 import { FURNITURE_STATUSES, type FurnitureStatus } from './furniture';
 import { sumCents } from './money';
 import { furniturePricing } from './pricing';
-import type { Charge, FurnitureItem } from './types';
+import type { Charge, FurnitureRecord } from './types';
 
 export const BILLABLE_KINDS = ['hours', 'charge', 'furniture'] as const;
 
@@ -56,7 +56,7 @@ function chargeToBillable(charge: Charge): HoursBillable | ChargeBillable {
 }
 
 function furnitureToBillable(
-  item: FurnitureItem,
+  item: FurnitureRecord,
   markupBps: number
 ): FurnitureBillable {
   const pricing = furniturePricing(item, markupBps);
@@ -80,7 +80,7 @@ function furnitureToBillable(
  */
 export function buildBillableItems(rows: {
   charges: readonly Charge[];
-  furniture: readonly FurnitureItem[];
+  furniture: readonly FurnitureRecord[];
   /** The project's markup, applied to pieces without their own price. */
   markupBps: number;
 }): BillableItem[] {

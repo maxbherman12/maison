@@ -9,6 +9,8 @@ export interface ProjectChores {
   unsentCount: number;
   /** Furniture still to order. */
   toOrderCount: number;
+  /** Furniture past its expected date and not delivered. */
+  lateCount: number;
   /** The oldest date on time or a charge not yet invoiced, as `YYYY-MM-DD`. */
   oldestPendingOn: string | null;
 }
@@ -18,6 +20,7 @@ export interface AttentionLine {
   client: string;
   paint: Paint;
   text: string;
+  /** Money overdue or a delivery late: shown in red. */
   overdue: boolean;
 }
 
@@ -29,7 +32,8 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 
 /**
  * What needs doing across active projects, most urgent first: money overdue,
- * invoices not sent, work left unbilled for a month, pieces to order.
+ * invoices not sent, deliveries running late, work left unbilled for a
+ * month, pieces to order.
  * Archived projects are read-only, so they are left out.
  */
 export function needsAttention(
@@ -59,6 +63,9 @@ export function needsAttention(
     ...active
       .filter((project) => project.unsentCount > 0)
       .map((project) => line(project, `${plural(project.unsentCount, 'invoice')} not sent`)),
+    ...active
+      .filter((project) => project.lateCount > 0)
+      .map((project) => line(project, `${plural(project.lateCount, 'piece')} late`, true)),
     ...active
       .filter(
         (project) =>

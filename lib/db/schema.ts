@@ -211,6 +211,12 @@ export const furnitureItems = pgTable(
     tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
     notes: text('notes').notNull().default(''),
     status: furnitureStatus('status').notNull().default('Pending'),
+    // Where it goes in the home, for grouping the list. '' when not said.
+    room: text('room').notNull().default(''),
+    // When the vendor says it will arrive.
+    expectedOn: date('expected_on', { mode: 'string' }),
+    // The blob key of the piece's photo. Never sent to the browser.
+    photoPathname: text('photo_pathname'),
     invoiceId: uuid('invoice_id').references(() => invoices.id, {
       onDelete: 'restrict',
     }),

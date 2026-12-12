@@ -42,6 +42,11 @@ const overdueCents = sql<number>`coalesce((
     and ${qualified(invoices.sentAt)} is not null and ${qualified(invoices.dueAt)} < now()
 ), 0)`.mapWith(Number);
 
+/** Every furniture column the browser may see: not the photo's blob key. */
+const { photoPathname, ...furnitureColumns } = getTableColumns(furnitureItems);
+/** A short fingerprint of the photo's key, so a new photo gets a new URL. */
+const photoVersion = sql<string | null>`left(md5(${photoPathname}), 8)`;
+
 /** How many recent time-entry titles the log flow offers as suggestions. */
 const RECENT_TASK_LIMIT = 5;
 
@@ -56,6 +61,13 @@ const toOrderCount = sql<number>`(
   select count(*) from ${furnitureItems}
   where ${qualified(furnitureItems.projectId)} = ${qualified(projects.id)}
     and ${qualified(furnitureItems.status)} = 'Pending'
+)`.mapWith(Number);
+
+const lateCount = sql<number>`(
+  select count(*) from ${furnitureItems}
+  where ${qualified(furnitureItems.projectId)} = ${qualified(projects.id)}
+    and ${qualified(furnitureItems.status)} <> 'Delivered'
+    and ${qualified(furnitureItems.expectedOn)} < current_date
 )`.mapWith(Number);
 
 const oldestPendingOn = sql<string | null>`(
@@ -75,6 +87,7 @@ export class ProjectService {
         overdueCents,
         unsentCount,
         toOrderCount,
+        lateCount,
         oldestPendingOn,
       })
       .from(projects)
@@ -110,7 +123,7 @@ export class ProjectService {
     const [projectCharges, furniture, recentTasks] = await Promise.all([
       db.select().from(charges).where(eq(charges.projectId, id)),
       db
-        .select()
+        .select({ ...furnitureColumns, photoVersion })
         .from(furnitureItems)
         .where(eq(furnitureItems.projectId, id))
         .orderBy(asc(furnitureItems.createdAt)),

@@ -7,6 +7,7 @@ import {
 } from '@/components/features/billing/EditItemForm';
 import { ArchivedNotice } from '@/components/features/projects/RestoreProject';
 import { FlowPanel } from '@/components/layout/FlowPanel';
+import { projectRooms } from '@/lib/domain/furniture';
 import type { ProjectDetail } from '@/lib/domain/types';
 import { loadProject } from '../../load-project';
 
@@ -25,19 +26,13 @@ function itemForm(project: ProjectDetail, itemId: string) {
   const item = project.furniture.find((row) => row.id === itemId);
   if (!item) notFound();
 
-  return item.invoiceId ? (
-    <InvoicedFurnitureForm
-      item={item}
-      projectMarkupBps={project.markupBps}
-      closeHref={closeHref}
-    />
-  ) : (
-    <EditFurnitureForm
-      item={item}
-      projectMarkupBps={project.markupBps}
-      closeHref={closeHref}
-    />
-  );
+  const props = {
+    item,
+    projectMarkupBps: project.markupBps,
+    rooms: projectRooms(project.furniture),
+    closeHref,
+  };
+  return item.invoiceId ? <InvoicedFurnitureForm {...props} /> : <EditFurnitureForm {...props} />;
 }
 
 export default async function EditItemPage({

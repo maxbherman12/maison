@@ -5,6 +5,7 @@ import {
   optionalMoneyField,
   optionalNullableMoneyField,
   OptionalMarkupField,
+  OptionalDateField,
   optionalText,
   requiredText,
   TagsField,
@@ -27,6 +28,8 @@ const furnitureFields = {
   // Checked when the client paid the vendor: only the markup is billed.
   excludeTrade: z.boolean().default(false),
   link: LinkField,
+  room: optionalText,
+  expectedOn: OptionalDateField,
   tags: TagsField,
   notes: optionalText,
 };
@@ -64,3 +67,13 @@ export const FurnitureSchema = z
 
 export type FurnitureFormValues = z.input<typeof FurnitureSchema>;
 export type FurnitureInput = z.output<typeof FurnitureSchema>;
+
+/** What can still change once a piece is invoiced: none of it is billed. */
+export const FurnitureDeliverySchema = z.object({
+  status: FurnitureStatusSchema,
+  room: optionalText,
+  expectedOn: OptionalDateField,
+});
+
+export type FurnitureDeliveryFormValues = z.input<typeof FurnitureDeliverySchema>;
+export type FurnitureDeliveryInput = z.output<typeof FurnitureDeliverySchema>;

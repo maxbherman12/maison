@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import type { AttentionLine } from '@/lib/domain/attention';
@@ -9,13 +10,15 @@ const VISIBLE_LINES = 2;
 
 /** A compact to-do above the project list. Each line opens its project. */
 export function AttentionList({ lines }: { lines: AttentionLine[] }) {
+  // Phones and the desktop sidebar can both be mounted, so the id must be unique.
+  const headingId = useId();
   if (lines.length === 0) return null;
   const visible = lines.slice(0, VISIBLE_LINES);
   const folded = lines.slice(VISIBLE_LINES);
 
   return (
-    <section aria-labelledby="attention-heading" className="mb-2 border-b border-border pb-2 md:px-3">
-      <h2 id="attention-heading" className="pb-0.5 text-label font-medium text-foreground">
+    <section aria-labelledby={headingId} className="mb-2 border-b border-border pb-2 md:px-3">
+      <h2 id={headingId} className="pb-0.5 text-label font-medium text-foreground">
         Needs attention
       </h2>
       <ul>{visible.map((line, index) => <Line key={index} line={line} />)}</ul>
