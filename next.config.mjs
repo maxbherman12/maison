@@ -1,5 +1,18 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Client pages are reached by an unguessable link: keep them out of search
+  // engines and never leak the link to sites they load from.
+  async headers() {
+    return [
+      {
+        source: '/c/:path*',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+    ];
+  },
   experimental: {
     serverActions: {
       // Furniture photos arrive as resized JPEGs of at most 4 MB

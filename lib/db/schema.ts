@@ -83,6 +83,9 @@ export const projects = pgTable(
     paint: paint('paint').notNull().default('verdigris'),
     // What the client means to spend on the project, if they said.
     budgetCents: integer('budget_cents'),
+    // The unguessable key of the client's read-only page (/c/<token>). Null
+    // while the page is off; replacing it kills the old link.
+    shareToken: text('share_token'),
     createdAt: createdAt(),
     // Set when the designer files a finished project away. Archived projects
     // keep their invoices and still count in Earnings.
@@ -90,6 +93,7 @@ export const projects = pgTable(
   },
   (table) => [
     index('projects_owner_id_idx').on(table.ownerId),
+    uniqueIndex('projects_share_token_unique').on(table.shareToken),
     check('projects_hourly_rate_positive', sql`${table.hourlyRateCents} > 0`),
     check(
       'projects_budget_positive',

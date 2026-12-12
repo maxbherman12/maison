@@ -25,6 +25,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { TextField } from '@/components/ui/form-field';
+import { ShareControl } from './ShareControl';
 import { RestoreProjectButton } from './RestoreProject';
 
 /** Creates a project, or edits `project` when given one. */
@@ -191,11 +192,15 @@ export function ProjectForm({
             </fieldset>
 
             {error && <Alert>{error}</Alert>}
-            {project && balance && !archived && (
-              <ArchiveControl project={project} balance={balance} />
-            )}
           </div>
         </fieldset>
+        {/* Outside the fieldset: an archived project's page can still be turned off. */}
+        {project && (
+          <div className="grid gap-2.5 pt-2.5">
+            <ShareControl project={project} />
+            {balance && !archived && <ArchiveControl project={project} balance={balance} />}
+          </div>
+        )}
       </FlowBody>
 
       <FlowFooter>

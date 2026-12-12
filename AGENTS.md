@@ -39,7 +39,7 @@ components/layout/   → AppShell, AppHeader, AppNav, FlowPanel, Confirmation
 components/features/ → feature components
 ```
 
-Dependencies run one way: `app` and `components` → `actions` → `services` → `db`. Only `lib/services` and `lib/auth` import `db`.
+Dependencies run one way: `app` and `components` → `actions` → `services` → `db`. Only `lib/services` and `lib/auth` import `db`. `lib/services/share.ts` is the one read without a session: keyed only on a share token, selecting an explicit list of client-safe columns. Add a column there only if the client should see it.
 
 ## Commands
 
@@ -82,7 +82,7 @@ No test, lint, or format scripts exist.
 - Better Auth (v1.7) with the Google provider. Users, sessions, and accounts live in the same Postgres (`lib/db/auth-schema.ts`).
 - `ALLOWED_EMAILS` is the admission boundary: comma-separated, case-insensitive, **fail-closed**. An unknown Google account cannot create a user.
 - `lib/auth/session.ts` — `getSession()` (memoised per request), `requireSession()`, `requireUser()`, and `requireAdmin()` for `/admin`. Better Auth lives in `lib/auth/server.ts` and `lib/auth/client.ts`.
-- `proxy.ts` only checks that a session cookie exists for page routes (or that the development-only `IMPERSONATE_USER` switch is active). Every route handler and page verifies the real session and re-checks the allowlist, so removing an email locks out an existing cookie on its next request.
+- `proxy.ts` only checks that a session cookie exists for page routes (or that the development-only `IMPERSONATE_USER` switch is active). Its matcher leaves `/sign-in` and the public `/c/` client pages alone. Every route handler and page verifies the real session and re-checks the allowlist, so removing an email locks out an existing cookie on its next request.
 - Data is isolated per account. `projects.owner_id` and `invoices.owner_id` are `NOT NULL`; `hour_entries` and `furniture_items` inherit ownership through their project. Services take `ownerId` in the constructor, so there is no unscoped query path. Never build services with a client-supplied id.
 - Invoice numbers are per account: the advisory lock key is `invoice_number:<ownerId>` and the unique index is `(owner_id, number)`.
 - Admin access is the `role` column on `users` (`admin`), and that column is the only source of truth. Set it directly in Postgres for now; the change takes effect on the next request. Admins can impersonate non-admin accounts for up to one hour from `/admin`; impersonation swaps the session identity, so it still goes through the owner-scoped services. The banner in `app/(app)/layout.tsx` is the way back.
@@ -126,6 +126,7 @@ No test, lint, or format scripts exist.
 - `/earnings` — money received by month and by project, plus what is awaiting payment and overdue today (summed from `projects.list()`). `?range=6m|12m|ytd` (`parseEarningsRange` in `lib/domain/earnings.ts`) sets the months shown. Each month's bar stacks its clients' paints; tapping a project focuses the totals, labels, and insights (best month, monthly average, fees vs product split from `earningsInsights`) on it, and tapping a month focuses on that month. A month with nothing received draws a baseline, never a bar. Desktop links to the CSV of every invoice (`InvoiceService.exportRows`, `toCsv` in `lib/domain/csv.ts`).
 - `/settings` — Profile (name and business details) / Invoices tabs in one form (`?tab=` picks the first tab). The invoice style picker saves instantly; everything else saves with the form.
 - `/admin` — admin-only account list with impersonation
+- `/c/[token]` (`app/(share)/`) — the client page: public, read-only, no session. The project's wall and its furniture by room with photos, status (in the client's words, `CLIENT_STATUS_LABELS`), and expected dates. Never money. Turned on, replaced, or off from **Client page** on the project's edit screen (`shareLink`, `stopSharing`); `projects.share_token` (unique, 32 random bytes) is the only credential, so replacing or turning it off 404s the old link at once, photos included (`/c/[token]/photo/[itemId]`). Archived projects stay shared until turned off. `next.config.mjs` sends `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex` for `/c/`.
 - Everywhere in the app: the command palette (`CommandPaletteProvider` in `app/(app)/layout.tsx`, from `projects.summaries()`) opens with ⌘K / Ctrl+K, `/`, `?`, or the header's Search button and jumps to projects, pages, and the open project's actions. Single keys (`SHORTCUTS` in `components/features/palette/commands.ts`) work outside fields and dialogs: N new project; on an active project A add, T log time, F add a piece, I invoice, E edit.
 - Routes under `/projects/[id]` load through `load-project.ts`, which renders not-found for a bad or unowned id and reads the project once per request (`cache`). The project's own page sets `themeColor` to its paint, so a phone's status bar matches the wall; flows and every other page stay white.
 

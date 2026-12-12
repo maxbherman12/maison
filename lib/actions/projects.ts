@@ -32,3 +32,12 @@ export async function archiveProject(id: unknown): Promise<ActionResult> {
 export async function restoreProject(id: unknown): Promise<ActionResult> {
   return runAction(({ projects }) => projects.setArchived(IdSchema.parse(id), false));
 }
+
+/** Turns the client page on, or replaces its link. */
+export async function shareProject(id: unknown): Promise<ActionResult<{ token: string }>> {
+  return runAction(({ projects }) => projects.shareLink(IdSchema.parse(id)));
+}
+
+export async function stopSharingProject(id: unknown): Promise<ActionResult> {
+  return runAction(({ projects }) => projects.stopSharing(IdSchema.parse(id)));
+}

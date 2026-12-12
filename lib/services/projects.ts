@@ -1,4 +1,5 @@
 import 'server-only';
+import { randomBytes } from 'node:crypto';
 import { and, asc, desc, eq, getTableColumns, isNotNull, isNull, max, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { charges, furnitureItems, invoices, projects } from '@/lib/db/schema';
@@ -178,6 +179,32 @@ export class ProjectService {
       .where(this.isOwned(id))
       .returning({ id: projects.id });
 
+    if (updated.length === 0) throw new AppError('Project not found', 404);
+  }
+
+  /**
+   * Turns the client's read-only page on with a fresh link, or replaces the
+   * link (the old one stops working). Allowed on archived projects too: the
+   * page shows nothing that can change.
+   */
+  async shareLink(id: string): Promise<{ token: string }> {
+    const token = randomBytes(32).toString('base64url');
+    const updated = await db
+      .update(projects)
+      .set({ shareToken: token })
+      .where(this.isOwned(id))
+      .returning({ id: projects.id });
+    if (updated.length === 0) throw new AppError('Project not found', 404);
+    return { token };
+  }
+
+  /** Turns the client page off; its link stops working at once. */
+  async stopSharing(id: string): Promise<void> {
+    const updated = await db
+      .update(projects)
+      .set({ shareToken: null })
+      .where(this.isOwned(id))
+      .returning({ id: projects.id });
     if (updated.length === 0) throw new AppError('Project not found', 404);
   }
 

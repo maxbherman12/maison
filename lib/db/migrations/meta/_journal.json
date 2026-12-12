@@ -85,6 +85,13 @@
       "when": 1797094542080,
       "tag": "0011_project_budget",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797094663000,
+      "tag": "0012_project_share_token",
+      "breakpoints": true
     }
   ]
 }
