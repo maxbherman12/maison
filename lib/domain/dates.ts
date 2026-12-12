@@ -5,6 +5,17 @@ const dateFormatter = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
+const shortDateFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** "Dec 14": a `YYYY-MM-DD` date close enough that the year goes without saying. */
+export function formatShortDate(value: string): string {
+  return shortDateFormatter.format(new Date(value));
+}
+
 /**
  * Formats timestamps and plain `YYYY-MM-DD` dates in UTC, so server-rendered
  * and hydrated markup always match and a calendar date never shifts by a day.
@@ -18,12 +29,16 @@ export function formatDate(value: string | Date | null): string {
   return dateFormatter.format(date);
 }
 
+/** A moment's calendar date where the person is, as `YYYY-MM-DD`. */
+export function localDate(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 /** Today's calendar date where the person is, as `YYYY-MM-DD`. */
 export function todayLocal(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
+  return localDate(new Date());
 }
 
 export function addDays(date: Date, days: number): Date {

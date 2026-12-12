@@ -72,3 +72,36 @@ export function mailtoHref({ to, subject, body }: InvoiceEmail): string {
   ];
   return `mailto:${address}?${params.join('&')}`;
 }
+
+/**
+ * A polite nudge about a sent, unpaid invoice: the number, total, and due
+ * date, with the PDF attached again. Sending it changes nothing in the app.
+ */
+export function buildInvoiceReminder(
+  input: InvoiceEmailInput,
+  now: Date = new Date()
+): InvoiceEmail {
+  const number = formatInvoiceNumber(input.number);
+  const firstName = input.clientName.trim().split(/\s+/)[0];
+  const signOff = input.fromName.trim();
+  const due = input.dueAt
+    ? input.dueAt.getTime() < now.getTime()
+      ? `, which was due ${formatDate(input.dueAt)}`
+      : `, which is due ${formatDate(input.dueAt)}`
+    : '';
+
+  const paragraphs = [
+    firstName ? `Hi ${firstName},` : 'Hello,',
+    `A friendly reminder about invoice ${number} for ${input.projectName}, ` +
+      `for ${formatMoney(input.totalCents)}${due}. I've attached it again for convenience. ` +
+      'If you have already paid, thank you, and please disregard this note.',
+    input.paymentNote.trim(),
+    signOff ? `Thank you,\n${signOff}` : 'Thank you',
+  ].filter(Boolean);
+
+  return {
+    to: input.clientEmail.trim(),
+    subject: `Reminder: invoice ${number} — ${input.projectName}`,
+    body: paragraphs.join('\n\n'),
+  };
+}

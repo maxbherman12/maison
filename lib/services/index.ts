@@ -15,7 +15,7 @@ function createServices(ownerId: string, ownerName: string) {
   return {
     projects: new ProjectService(ownerId),
     charges: new ChargeService(ownerId),
-    furniture: new FurnitureService(ownerId),
+    furniture: new FurnitureService(ownerId, blobStore),
     invoices: new InvoiceService(ownerId, blobStore, settings, ownerName),
     settings,
   };

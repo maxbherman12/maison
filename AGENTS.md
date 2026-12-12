@@ -25,7 +25,7 @@ All feature work happens in a treehouse worktree.
 ## Architecture (layered)
 
 ```
-app/                 → Next.js App Router. Server Components read through services. Only auth and the invoice PDF remain in app/api.
+app/                 → Next.js App Router. Server Components read through services. Only auth, the invoice PDF, furniture photos, and the invoice CSV export (`/api/exports/invoices`) remain in app/api.
 lib/actions/         → 'use server' mutations: session → validate → service → revalidate → ActionResult
 lib/services/        → owner-bound business logic and Drizzle queries
 lib/invoices/pdf.ts  → invoice PDF rendering
@@ -39,7 +39,7 @@ components/layout/   → AppShell, AppHeader, AppNav, FlowPanel, Confirmation
 components/features/ → feature components
 ```
 
-Dependencies run one way: `app` and `components` → `actions` → `services` → `db`. Only `lib/services` and `lib/auth` import `db`.
+Dependencies run one way: `app` and `components` → `actions` → `services` → `db`. Only `lib/services` and `lib/auth` import `db`. `lib/services/share.ts` is the one read without a session: keyed only on a share token, selecting an explicit list of client-safe columns. Add a column there only if the client should see it.
 
 ## Commands
 
@@ -80,7 +80,7 @@ No test, lint, or format scripts exist.
 - Better Auth (v1.7) with the Google provider. Users, sessions, and accounts live in the same Postgres (`lib/db/auth-schema.ts`).
 - `ALLOWED_EMAILS` is the admission boundary: comma-separated, case-insensitive, **fail-closed**. An unknown Google account cannot create a user.
 - `lib/auth/session.ts` — `getSession()` (memoised per request), `requireSession()`, `requireUser()`, and `requireAdmin()` for `/admin`. Better Auth lives in `lib/auth/server.ts` and `lib/auth/client.ts`.
-- `proxy.ts` only checks that a session cookie exists for page routes (or that the development-only `IMPERSONATE_USER` switch is active). Every route handler and page verifies the real session and re-checks the allowlist, so removing an email locks out an existing cookie on its next request.
+- `proxy.ts` only checks that a session cookie exists for page routes (or that the development-only `IMPERSONATE_USER` switch is active). Its matcher leaves `/sign-in` and the public `/c/` client pages alone. Every route handler and page verifies the real session and re-checks the allowlist, so removing an email locks out an existing cookie on its next request.
 - Data is isolated per account. `projects.owner_id` and `invoices.owner_id` are `NOT NULL`; `hour_entries` and `furniture_items` inherit ownership through their project. Services take `ownerId` in the constructor, so there is no unscoped query path. Never build services with a client-supplied id.
 - Invoice numbers are per account: the advisory lock key is `invoice_number:<ownerId>` and the unique index is `(owner_id, number)`.
 - Admin access is the `role` column on `users` (`admin`), and that column is the only source of truth. Set it directly in Postgres for now; the change takes effect on the next request. Admins can impersonate non-admin accounts for up to one hour from `/admin`; impersonation swaps the session identity, so it still goes through the owner-scoped services. The banner in `app/(app)/layout.tsx` is the way back.
@@ -94,6 +94,7 @@ No test, lint, or format scripts exist.
 - `lib/storage/vercel.ts` uses private `@vercel/blob` blobs. Used when `BLOB_DRIVER=vercel` or unset.
 - `lib/storage/index.ts` selects the driver; unknown values throw at startup.
 - Invoice PDFs are stored at `invoices/<ownerId>/<invoiceId>.pdf` and served by `GET /api/invoices/[invoiceId]/pdf`. Never expose a blob pathname or URL to the browser.
+- Furniture photos are resized in the browser (`resizePhoto`: JPEG, at most `PHOTO_MAX_EDGE` px, `MAX_PHOTO_BYTES`), sent to `setFurniturePhoto`, stored at `furniture/<ownerId>/<itemId>/<random>.jpg`, and served by `GET /api/furniture/[itemId]/photo?v=<photoVersion>` (private, immutable). `furniture_items.photo_pathname` never leaves the server: `FurnitureItem` (what the UI gets) carries `photoVersion`, a hash that changes with each photo; `FurnitureRecord` is the server-side row without it. Replacing, removing, or deleting a piece deletes the old blob. `next.config.mjs` raises the Server Action body limit to 4.5 MB for this.
 - `.data/` is gitignored.
 
 ## Local database setup
@@ -114,15 +115,17 @@ No test, lint, or format scripts exist.
 ## Pages
 
 - `app/(app)/` — authenticated routes, wrapped by a layout that verifies the session, plus `error.tsx`, `loading.tsx`, and `not-found.tsx`. Loading states are `Skeleton` blocks (`components/ui/skeleton.tsx`) shaped like the page, never bare "Loading…" text; `projects/loading.tsx` renders inside the projects layout so the desktop sidebar stays put.
-- `app/(auth)/sign-in` — public Google sign-in page.
+- `app/(auth)/sign-in` — public Google sign-in page, beside (desktop) or under (phones) every paint painting down in turn.
+- `app/manifest.ts`, `app/icon.tsx` (32, 192, 512, and maskable), and `app/apple-icon.tsx` make Maison installable. The icon is drawn in `lib/brand/app-icon.tsx` (an "M" path on ink above a band of paints), so building it fetches no font. The images in `public/` are unused scaffold leftovers.
 - `/` — redirects to `/projects`
 - `/projects` — project list on phones; the first project on desktop, beside the sidebar from `projects/layout.tsx`, or `FirstProject` when there are none (`DefaultProject` in `projects/default-project.tsx`, which also sits behind the `/projects/new` drawer on desktop). The app says "project" everywhere (nav, list, empty states); the client's name is what each row shows.
 - `/projects/[id]` — project overview, rendered by `[id]/layout.tsx` so it stays mounted behind flows. Its `page.tsx` is intentionally empty.
 - Flows, each rendered in `FlowPanel`: `/projects/new`, `/projects/[id]/edit`, `/projects/[id]/log`, labelled **Add** (`?type=hours|furniture|charge` skips the type question; `parseLogType` in `log/log-types.ts`), `/projects/[id]/items/[itemId]`, `/projects/[id]/invoices/new`, `/projects/[id]/invoices/[invoiceId]`
-- `/earnings` — money received by month and by project, plus what is awaiting payment and overdue today (summed from `projects.list()`). A month with nothing received draws a baseline, never a bar.
+- `/earnings` — money received by month and by project, plus what is awaiting payment and overdue today (summed from `projects.list()`). `?range=6m|12m|ytd` (`parseEarningsRange` in `lib/domain/earnings.ts`) sets the months shown. Each month's bar stacks its clients' paints; tapping a project focuses the totals, labels, and insights (best month, monthly average, fees vs product split from `earningsInsights`) on it, and tapping a month focuses on that month. A month with nothing received draws a baseline, never a bar. Desktop links to the CSV of every invoice (`InvoiceService.exportRows`, `toCsv` in `lib/domain/csv.ts`).
 - `/settings` — Profile (name and business details) / Invoices tabs in one form (`?tab=` picks the first tab). The invoice style picker saves instantly; everything else saves with the form.
 - `/admin` — admin-only account list with impersonation
-- Routes under `/projects/[id]` load through `load-project.ts`, which renders not-found for a bad or unowned id.
+- `/c/[token]` (`app/(share)/`) — the client page: public, read-only, no session. The project's wall and its furniture by room with photos, status (in the client's words, `CLIENT_STATUS_LABELS`), and expected dates. Never money. Turned on, replaced, or off from **Client page** on the project's edit screen (`shareLink`, `stopSharing`); `projects.share_token` (unique, 32 random bytes) is the only credential, so replacing or turning it off 404s the old link at once, photos included (`/c/[token]/photo/[itemId]`). Archived projects stay shared until turned off. `next.config.mjs` sends `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex` for `/c/`.
+- Routes under `/projects/[id]` load through `load-project.ts`, which renders not-found for a bad or unowned id and reads the project once per request (`cache`). The project's own page sets `themeColor` to its paint, so a phone's status bar matches the wall; flows and every other page stay white.
 
 ## Layout and scrolling
 
@@ -139,11 +142,11 @@ No test, lint, or format scripts exist.
 - `buildBillableItems` in `lib/domain/billing.ts` derives pending items for the project lists, the composer, and generated invoices, so they always agree.
 - `outstanding` is a SQL aggregate of uninvoiced items. Nothing stores it. `awaiting` (invoiced, unpaid) and `overdue` (sent, unpaid, past `due_at`) are SQL aggregates on `projects.list()` with a browser twin, `invoiceBalance` in `lib/domain/standing.ts`; keep them in step.
 - `projectStanding` (`lib/domain/standing.ts`) is the one rule for what a project's money says: ready to invoice, else awaiting payment, else "All paid". Any overdue amount rides along with either headline, so work to invoice never hides an overdue invoice. The project list and the project header both use it. Never show "$0" as a headline.
-- There is no email sending. Creating an invoice makes the PDF; the designer sends it and marks it sent. **Email invoice** (`useInvoiceHandoff`) hands a draft from `lib/domain/invoice-email.ts` to the designer's own apps: the share sheet with the PDF attached wherever the browser can share files (phones, desktop Chrome/Safari), with the client's email copied to the clipboard because a share cannot set a recipient; otherwise a `mailto:` draft plus a PDF download. The email is the project's current `client_email` (not snapshotted), shown under the invoice with a link to `/projects/[id]/edit?invoice=<id>`, which returns to the invoice after saving. Email invoice stays disabled until the hook knows which path it will take. Afterwards it offers Mark sent; it never marks sent by itself.
+- There is no email sending. Creating an invoice makes the PDF; the designer sends it and marks it sent. **Email invoice** (`useInvoiceHandoff`) hands a draft from `lib/domain/invoice-email.ts` to the designer's own apps: the share sheet with the PDF attached wherever the browser can share files (phones, desktop Chrome/Safari), with the client's email copied to the clipboard because a share cannot set a recipient; otherwise a `mailto:` draft plus a PDF download. The email is the project's current `client_email` (not snapshotted), shown under the invoice with a link to `/projects/[id]/edit?invoice=<id>`, which returns to the invoice after saving. Email invoice stays disabled until the hook knows which path it will take. Afterwards it offers Mark sent; it never marks sent by itself. On a Sent or Overdue invoice the same button is **Email reminder** (`buildInvoiceReminder`), which changes no status. The detail view shows progress as a Created · Sent · Paid timeline (`InvoiceTimeline`), with the due date or days overdue under Paid.
 - Furniture bills its **client price**, resolved by `furniturePricing` in `lib/domain/pricing.ts`: a fixed `furniture_items.client_price_cents` wins; otherwise trade plus the piece's `markup_bps`; otherwise trade plus the project's `markup_bps` (`not null default 0`). The piece form pre-fills both markup and client price; `customMarkup`/`customPrice` record whether the designer changed them, and unchanged values save as null so they keep following the project. Markup is rounded half up to the cent once per piece; the `outstanding` SQL in `lib/services/projects.ts` uses the identical integer expression, so keep the two in step.
 - When the client paid the vendor directly, `furniture_items.exclude_trade` is true ("Exclude trade price" checked; off by default) and the piece bills only `max(client price − trade, 0)`. Its cost is 0, so the whole fee counts as product profit.
 - Generating an invoice freezes each piece's client price into `client_price_cents`. The billed amount is always derived from that price, trade, and `exclude_trade`, and all three are locked once invoiced. It also snapshots the designer's cost (trade, or 0 when the client paid) into `invoice_line_items.cost_cents`, which is what Earnings uses for product profit. Trade and margin never reach the PDF.
-- Invoiced items are locked: only furniture status can change. Services return a 409 for anything else.
+- Invoiced items are locked: only furniture status, room, expected date, and photo can change. Services return a 409 for anything else.
 - `InvoiceService.generate` is one transaction: lock per owner, lock the pending rows, recompute amounts from the database, allocate the number, snapshot the bill-to details and line items, render the PDF, upload, commit. The client only sends item ids.
 - Invoice numbers are integers per account, displayed with `formatInvoiceNumber`.
 - Invoice status is derived from `sent_at`, `due_at`, and `paid_at`. `due_at` is `sent_at` plus the account's `payment_terms_days`. Both steps are reversible from the invoice: `markUnsent` clears `sent_at` and `due_at` (unpaid only); `markUnpaid` clears `paid_at` and fills a missing `due_at` from `sent_at`. Display status with `INVOICE_STATUS_LABELS` (`Issued` reads "Not sent").
@@ -160,7 +163,10 @@ No test, lint, or format scripts exist.
 - Project lists live in `components/features/projects/ProjectLists.tsx`. Each item appears in exactly one list.
 - The Time list shows only work waiting to be invoiced; billed time lives on its invoice. Invoiced furniture stays listed (delivery continues) and says which invoice it is on ("On #N").
 - Logged hours are typed or stepped (±0.5) in `HoursStep`, bounded by `MAX_HOURS` and rounded to the hundredth as `HoursField` saves them.
+- The task step offers the project's five most recent time-entry titles (`ProjectDetail.recentTaskTitles`, billed ones included) as chips.
+- Each project column ends with one muted summary line (`lib/domain/summaries.ts`): hours and amount to invoice, pieces delivered, billed and paid.
 - Retail price is reference only and never billed; it sits on the second furniture step and under **More details** when editing.
+- A piece has an optional photo (camera or library), `room`, and `expected_on`. Once any piece has a room, the furniture list groups under room headings (`groupByRoom`; pieces without one last, as "Other"), and the Room field suggests the project's rooms. Rows show the photo as a square thumbnail and "Arrives Dec 14", or in red "Late · was due Dec 2" (`deliveryNote`). Status, room, expected date, and photo stay editable after invoicing (`updateFurnitureDelivery`); a photo never reaches the PDF.
 - Rows must be keyboard reachable through a real button or link, not only a row click.
 
 ## Styling
@@ -171,9 +177,15 @@ No test, lint, or format scripts exist.
 - Let names wrap rather than truncate; clamp at two lines (`line-clamp-2`) so an ellipsis appears only when a name is genuinely long.
 - Corners are square, everywhere: toasts, chart bars, pips and step buttons included, with no drop shadows. The only colors are ink, the client's paint, and red for delete and overdue.
 - A paint has two roles. `bg-primary` is the wall: painted surfaces with `text-primary-foreground` on them. `paint-accent` (`bg-paint-accent`, `text-paint-accent`) is the paint as a mark on white — tab underlines, progress, status pips, the hours figure, checked boxes — and each paint's `accent` in `lib/domain/paints.ts` must reach 4.5:1 on white. Never put `bg-primary`/`text-primary` directly on white.
+- An empty list shows `EmptyState` (`components/ui/empty-state.tsx`): a small drawing (`time`, `furniture`, `invoices`, `earnings`) that assembles itself, one line, and an optional action. Add a drawing there for a new kind of list.
 - List section headings are `text-label font-medium text-foreground`; metadata beneath them stays `text-muted-foreground`.
 - Each client owns a paint from `lib/domain/paints.ts`. `paintStyle(paint)` overrides `--primary` on a wrapper, so `bg-primary` and default buttons inside take that color. Portalled content needs its own wrapper, which is why `FlowPanel` takes `paint`.
-- Use `cn()` from `@/lib/utils` (`clsx` + `tailwind-merge`) for class merging.
+- Motion lives in `globals.css` (`--ease-gallery`, `animate-*`) and is always `motion-safe:`; reduced motion also switches off view transitions.
+- The wall's paint glides between projects on desktop: `PaintPane` (in `projects/layout.tsx`) wears the routed project's paint and animates it, because `--primary`, `--primary-foreground`, and `--paint-accent` are registered with `@property`. `ProjectOverview` marks its root `data-paint-scope`, and on desktop that scope inherits the pane's paint. The projects loading state is painted too, so the colour changes the moment a project is chosen.
+- On phones a project's list stripe grows into its wall through React's `<ViewTransition>` (`WallTransition`, shared name `wall-<id>`). A name may be mounted only once, so only the visible copies opt in (`morph` on the phone `ClientList` and the routed `ProjectOverview`).
+- Amounts that change in place roll to their new value with `CountUp` (`components/ui/count-up.tsx`); it renders the real value first, so there is no flash.
+- `Toast` takes an optional `action` (Undo after a furniture status move).
+- Use `cn()` from `@/lib/utils` (`clsx` + `tailwind-merge`) for class merging. It is taught the type scale, so `text-label` survives beside a text color; add new sizes there too.
 - Icons from `lucide-react`.
 - Path alias `@/*` → `./*`.
 

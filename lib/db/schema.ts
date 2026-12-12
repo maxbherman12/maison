@@ -81,6 +81,9 @@ export const projects = pgTable(
     // Default markup on this project's furniture, in basis points.
     markupBps: integer('markup_bps').notNull().default(0),
     paint: paint('paint').notNull().default('verdigris'),
+    // The unguessable key of the client's read-only page (/c/<token>). Null
+    // while the page is off; replacing it kills the old link.
+    shareToken: text('share_token'),
     createdAt: createdAt(),
     // Set when the designer files a finished project away. Archived projects
     // keep their invoices and still count in Earnings.
@@ -88,6 +91,7 @@ export const projects = pgTable(
   },
   (table) => [
     index('projects_owner_id_idx').on(table.ownerId),
+    uniqueIndex('projects_share_token_unique').on(table.shareToken),
     check('projects_hourly_rate_positive', sql`${table.hourlyRateCents} > 0`),
     check(
       'projects_markup_valid',
@@ -211,6 +215,12 @@ export const furnitureItems = pgTable(
     tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
     notes: text('notes').notNull().default(''),
     status: furnitureStatus('status').notNull().default('Pending'),
+    // Where it goes in the home, for grouping the list. '' when not said.
+    room: text('room').notNull().default(''),
+    // When the vendor says it will arrive.
+    expectedOn: date('expected_on', { mode: 'string' }),
+    // The blob key of the piece's photo. Never sent to the browser.
+    photoPathname: text('photo_pathname'),
     invoiceId: uuid('invoice_id').references(() => invoices.id, {
       onDelete: 'restrict',
     }),

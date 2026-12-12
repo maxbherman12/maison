@@ -10,7 +10,7 @@ export default async function ProjectsPage() {
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col md:hidden">
-        <ClientList projects={projects} />
+        <ClientList morph projects={projects} />
       </div>
       <div className="hidden min-h-0 flex-1 flex-col md:flex">
         <DefaultProject projects={projects} />

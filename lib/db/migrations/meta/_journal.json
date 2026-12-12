@@ -64,6 +64,41 @@
       "when": 1795958063488,
       "tag": "0008_project_archived_at",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797093572754,
+      "tag": "0009_timers",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797094161331,
+      "tag": "0010_furniture_room_photo_expected",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797094542080,
+      "tag": "0011_project_budget",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797094663000,
+      "tag": "0012_project_share_token",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797117835754,
+      "tag": "0013_remove_timer_and_budget",
+      "breakpoints": true
     }
   ]
 }
