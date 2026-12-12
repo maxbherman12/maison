@@ -7,8 +7,9 @@ import { deleteCharge } from '@/lib/actions/charges';
 import { deleteFurniture } from '@/lib/actions/furniture';
 import { useAction } from '@/lib/actions/use-action';
 import { buildBillableItems, totalCents } from '@/lib/domain/billing';
-import { todayLocal } from '@/lib/domain/dates';
+import { localDate, todayLocal } from '@/lib/domain/dates';
 import { formatMoneyWhole } from '@/lib/domain/money';
+import { timerHours } from '@/lib/domain/timer';
 import type { ProjectDetail } from '@/lib/domain/types';
 import { Confirmation } from '@/components/layout/Confirmation';
 import { FlowBack, FlowBody } from '@/components/layout/FlowPanel';
@@ -43,18 +44,27 @@ export interface SavedEntry {
 export function ProjectLog({
   project,
   initialType,
+  timerStartedAt,
 }: {
   project: ProjectDetail;
   /** Skips the "what are you adding" question when the caller already knows. */
   initialType: LogType | null;
+  /** The running timer being stopped: its time and date fill the hours step. */
+  timerStartedAt?: Date;
 }) {
   const closeHref = `/projects/${project.id}`;
   const firstStep = initialType ? 1 : 0;
 
   const [type, setType] = useState<LogType>(initialType ?? 'hours');
   const [step, setStep] = useState(firstStep);
-  const [hours, setHours] = useState(2);
-  const [date, setDate] = useState(todayLocal);
+  const [hours, setHours] = useState(() =>
+    timerStartedAt ? timerHours(timerStartedAt, new Date()) : 2
+  );
+  const [date, setDate] = useState(() =>
+    timerStartedAt ? localDate(timerStartedAt) : todayLocal()
+  );
+  // Only the first entry comes from the timer; saving it stops the timer.
+  const [fromTimer, setFromTimer] = useState(Boolean(timerStartedAt));
   const [saved, setSaved] = useState<SavedEntry | null>(null);
 
   if (saved) {
@@ -64,6 +74,7 @@ export function ProjectLog({
         saved={saved}
         onLogAnother={() => {
           setSaved(null);
+          setFromTimer(false);
           setStep(firstStep);
         }}
       />
@@ -139,7 +150,7 @@ export function ProjectLog({
         />
       );
     case 'task':
-      return <TaskStep {...shared} hours={hours} date={date} />;
+      return <TaskStep {...shared} hours={hours} date={date} fromTimer={fromTimer} />;
     case 'piece':
     case 'details':
       // One key across the stages, so answers survive moving between them.

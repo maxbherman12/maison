@@ -1,9 +1,9 @@
 import 'server-only';
-import { and, asc, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, isNotNull, isNull, max, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { charges, furnitureItems, invoices, projects } from '@/lib/db/schema';
 import { isUuid } from '@/lib/domain/ids';
-import type { ProjectDetail, ProjectListItem } from '@/lib/domain/types';
+import type { ProjectDetail, ProjectListItem, ProjectSummary } from '@/lib/domain/types';
 import { AppError } from '@/lib/errors';
 import type { ProjectInput } from '@/lib/validators/projects';
 import { ARCHIVED_MESSAGE } from './scope';
@@ -42,6 +42,27 @@ const overdueCents = sql<number>`coalesce((
     and ${qualified(invoices.sentAt)} is not null and ${qualified(invoices.dueAt)} < now()
 ), 0)`.mapWith(Number);
 
+/** How many recent time-entry titles the log flow offers as suggestions. */
+const RECENT_TASK_LIMIT = 5;
+
+/** Chores for "Needs attention" (lib/domain/attention.ts). */
+const unsentCount = sql<number>`(
+  select count(*) from ${invoices}
+  where ${qualified(invoices.projectId)} = ${qualified(projects.id)}
+    and ${qualified(invoices.sentAt)} is null and ${qualified(invoices.paidAt)} is null
+)`.mapWith(Number);
+
+const toOrderCount = sql<number>`(
+  select count(*) from ${furnitureItems}
+  where ${qualified(furnitureItems.projectId)} = ${qualified(projects.id)}
+    and ${qualified(furnitureItems.status)} = 'Pending'
+)`.mapWith(Number);
+
+const oldestPendingOn = sql<string | null>`(
+  select min(${qualified(charges.date)})::text from ${charges}
+  where ${qualified(charges.projectId)} = ${qualified(projects.id)} and ${qualified(charges.invoiceId)} is null
+)`;
+
 export class ProjectService {
   constructor(private readonly ownerId: string) {}
 
@@ -52,6 +73,24 @@ export class ProjectService {
         outstandingCents,
         awaitingCents,
         overdueCents,
+        unsentCount,
+        toOrderCount,
+        oldestPendingOn,
+      })
+      .from(projects)
+      .where(eq(projects.ownerId, this.ownerId))
+      .orderBy(asc(projects.createdAt));
+  }
+
+  /** Just enough to find a project: for the command palette on every page. */
+  summaries(): Promise<ProjectSummary[]> {
+    return db
+      .select({
+        id: projects.id,
+        client: projects.client,
+        name: projects.name,
+        paint: projects.paint,
+        archivedAt: projects.archivedAt,
       })
       .from(projects)
       .where(eq(projects.ownerId, this.ownerId))
@@ -68,16 +107,29 @@ export class ProjectService {
       .limit(1);
     if (!project) return null;
 
-    const [projectCharges, furniture] = await Promise.all([
+    const [projectCharges, furniture, recentTasks] = await Promise.all([
       db.select().from(charges).where(eq(charges.projectId, id)),
       db
         .select()
         .from(furnitureItems)
         .where(eq(furnitureItems.projectId, id))
         .orderBy(asc(furnitureItems.createdAt)),
+      // Billed time too, so a task logged every week stays suggested.
+      db
+        .select({ title: charges.title })
+        .from(charges)
+        .where(and(eq(charges.projectId, id), isNotNull(charges.hours)))
+        .groupBy(charges.title)
+        .orderBy(desc(max(charges.createdAt)))
+        .limit(RECENT_TASK_LIMIT),
     ]);
 
-    return { ...project, charges: projectCharges, furniture };
+    return {
+      ...project,
+      charges: projectCharges,
+      furniture,
+      recentTaskTitles: recentTasks.map((task) => task.title),
+    };
   }
 
   async create(input: ProjectInput): Promise<{ id: string }> {

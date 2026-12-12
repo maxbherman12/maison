@@ -135,12 +135,15 @@ export function TaskStep({
   header,
   hours,
   date,
+  fromTimer,
   onSaved,
 }: {
   project: ProjectDetail;
   header: ReactNode;
   hours: number;
   date: string;
+  /** The hours came from the running timer, which saving stops. */
+  fromTimer: boolean;
   onSaved: (entry: SavedEntry) => void;
 }) {
   const { run, pending, error } = useAction();
@@ -150,7 +153,7 @@ export function TaskStep({
     event.preventDefault();
     const title = note.trim();
     run(
-      () => logHours(project.id, { title, date, hours: String(hours) }),
+      () => logHours(project.id, { title, date, hours: String(hours) }, fromTimer),
       ({ id }) =>
         onSaved({
           id,
@@ -175,6 +178,29 @@ export function TaskStep({
         value={note}
         onChange={(event) => setNote(event.target.value)}
       />
+      {project.recentTaskTitles.length > 0 && (
+        <div className="pt-3">
+          <p className="pb-1.5 text-label text-muted-foreground">Recent</p>
+          <ul className="flex flex-wrap gap-1.5">
+            {project.recentTaskTitles.map((title, index) => (
+              <li
+                key={title}
+                className="min-w-0 motion-safe:animate-rise"
+                style={{ animationDelay: `${index * 40}ms` }}
+              >
+                <button
+                  type="button"
+                  aria-pressed={note === title}
+                  onClick={() => setNote(title)}
+                  className="max-w-full truncate border border-border px-3 py-2 text-left text-label transition-colors hover:border-foreground aria-pressed:border-paint-accent aria-pressed:text-paint-accent max-md:min-h-11"
+                >
+                  {title}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </LogFormFrame>
   );
 }

@@ -233,3 +233,17 @@ export const furnitureItems = pgTable(
     ),
   ]
 );
+
+/**
+ * The account's running timer, at most one, so a timer started on the phone
+ * at a site visit can be stopped from the laptop.
+ */
+export const timers = pgTable('timers', {
+  ownerId: uuid('owner_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  startedAt: timestamptz('started_at').notNull().defaultNow(),
+});

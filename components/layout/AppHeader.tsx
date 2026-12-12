@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { AccountMenu } from '@/components/features/auth/AccountMenu';
+import { PaletteButton } from '@/components/features/palette/CommandPalette';
 import { cn } from '@/lib/utils';
 import { HeaderNav, useHidesPhoneChrome } from './AppNav';
 
@@ -23,7 +24,10 @@ export function AppHeader() {
           </Link>
           <HeaderNav />
         </div>
-        <AccountMenu />
+        <div className="flex items-center gap-3">
+          <PaletteButton className="max-md:hidden" />
+          <AccountMenu />
+        </div>
       </div>
     </header>
   );

@@ -12,7 +12,7 @@ import {
 import { useAction } from '@/lib/actions/use-action';
 import { BILLABLE_KIND_LABELS } from '@/lib/domain/billing';
 import { formatDate } from '@/lib/domain/dates';
-import { buildInvoiceEmail } from '@/lib/domain/invoice-email';
+import { buildInvoiceEmail, buildInvoiceReminder } from '@/lib/domain/invoice-email';
 import {
   formatInvoiceNumber,
   getInvoiceStatus,
@@ -28,6 +28,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Toast, useNotice } from '@/components/ui/toast';
 import { InvoiceDocument, PAPER } from './InvoiceDocument';
+import { InvoiceTimeline } from './InvoiceTimeline';
 import { useInvoiceHandoff } from './useInvoiceHandoff';
 
 const CONFIRMATIONS = {
@@ -80,19 +81,6 @@ const PREVIOUS_STEP: Record<InvoiceStatus, Confirmation | null> = {
   Paid: 'unpaid',
 };
 
-function statusLine(invoice: InvoiceDetail, status: InvoiceStatus): string {
-  switch (status) {
-    case 'Issued':
-      return 'Not sent yet';
-    case 'Sent':
-      return `Due ${formatDate(invoice.dueAt)}`;
-    case 'Overdue':
-      return `Overdue since ${formatDate(invoice.dueAt)}`;
-    case 'Paid':
-      return `Paid ${formatDate(invoice.paidAt)}`;
-  }
-}
-
 export function InvoiceDetailView({
   invoice,
   clientEmail,
@@ -131,9 +119,13 @@ export function InvoiceDetailView({
       setNotice({ tone: 'error', text: `Couldn't copy ${email}. Type it into To:` }),
   });
 
+  // Once it has gone out, emailing again is a reminder, not a fresh invoice.
+  const reminding = status === 'Sent' || status === 'Overdue';
+
   async function emailInvoice() {
+    const draft = reminding ? buildInvoiceReminder : buildInvoiceEmail;
     const result = await handOff(
-      buildInvoiceEmail({
+      draft({
         number: invoice.number,
         clientName: invoice.clientName,
         projectName: invoice.projectName,
@@ -157,6 +149,17 @@ export function InvoiceDetailView({
         <div>
           <FlowBack href={closeHref} />
         </div>
+        <InvoiceTimeline invoice={invoice} status={status} />
+        {previousStep && (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => setConfirming({ step: previousStep })}
+            className="min-h-8 text-label text-muted-foreground underline underline-offset-3 hover:text-foreground max-md:min-h-11"
+          >
+            {CONFIRMATIONS[previousStep].label}
+          </button>
+        )}
         <div className={PAPER}>
           <InvoiceDocument
             label={`Invoice ${number}`}
@@ -179,27 +182,6 @@ export function InvoiceDetailView({
                 <b className="block text-base font-medium text-foreground">
                   {formatDate(invoice.createdAt)}
                 </b>
-                <span
-                  className={cn(
-                    'inline-flex items-center gap-1.5',
-                    status === 'Overdue' && 'text-destructive'
-                  )}
-                >
-                  {status === 'Overdue' && (
-                    <i className="size-2 bg-destructive" aria-hidden="true" />
-                  )}
-                  {statusLine(invoice, status)}
-                </span>
-                {previousStep && (
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => setConfirming({ step: previousStep })}
-                    className="block min-h-8 w-full text-right underline underline-offset-3"
-                  >
-                    {CONFIRMATIONS[previousStep].label}
-                  </button>
-                )}
               </>
             }
             totalCents={invoice.totalCents}
@@ -269,7 +251,7 @@ export function InvoiceDetailView({
             className="max-md:px-3"
           >
             <Mail className="max-md:hidden" aria-hidden="true" />
-            Email invoice
+            {reminding ? 'Email reminder' : 'Email invoice'}
           </Button>
         )}
         {nextStep && (

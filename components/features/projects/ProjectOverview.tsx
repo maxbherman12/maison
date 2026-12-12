@@ -7,9 +7,11 @@ import { buildBillableItems, totalCents } from '@/lib/domain/billing';
 import { formatMoneyWhole } from '@/lib/domain/money';
 import { paintStyle } from '@/lib/domain/paints';
 import { invoiceBalance, projectStanding } from '@/lib/domain/standing';
+import { furnitureSummary, invoiceSummary, timeSummary } from '@/lib/domain/summaries';
 import type { InvoiceListItem, ProjectDetail } from '@/lib/domain/types';
 import { cn } from '@/lib/utils';
 import { AccountMenu } from '@/components/features/auth/AccountMenu';
+import { RunningTimerBar, StartTimerButton } from '@/components/features/timer/TimerControl';
 import { buttonVariants } from '@/components/ui/button';
 import { CountUp } from '@/components/ui/count-up';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
@@ -49,7 +51,12 @@ export function ProjectOverview({
       {label}
     </Link>
   );
-  const logTime = addLink('hours', 'Log time');
+  const logTime = (
+    <span className="flex items-center gap-4">
+      {addLink('hours', 'Log time')}
+      <StartTimerButton projectId={project.id} />
+    </span>
+  );
   const addPiece = addLink('furniture', 'Add a piece');
 
   const standing = projectStanding({
@@ -156,6 +163,7 @@ export function ProjectOverview({
               {actions('onPaintOutline', 'onPaint')}
             </div>
           </div>
+          {!archived && <RunningTimerBar projectId={project.id} />}
         </header>
       </WallTransition>
 
@@ -178,6 +186,7 @@ export function ProjectOverview({
           tab={tab}
           heading={`Time and charges · ${timeCount}`}
           action={archived ? undefined : logTime}
+          summary={timeSummary(project.charges)}
         >
           <TimeList project={project} readOnly={archived} />
           {!archived && <div className="md:hidden">{logTime}</div>}
@@ -187,6 +196,7 @@ export function ProjectOverview({
           tab={tab}
           heading={`Furniture · ${project.furniture.length}`}
           action={archived ? undefined : addPiece}
+          summary={furnitureSummary(project.furniture)}
         >
           <FurnitureList
             project={project}
@@ -195,7 +205,12 @@ export function ProjectOverview({
           />
           {!archived && <div className="md:hidden">{addPiece}</div>}
         </Column>
-        <Column value="invoices" tab={tab} heading={`Invoices · ${invoices.length}`}>
+        <Column
+          value="invoices"
+          tab={tab}
+          heading={`Invoices · ${invoices.length}`}
+          summary={invoiceSummary(invoices)}
+        >
           <InvoiceList projectId={project.id} invoices={invoices} />
         </Column>
       </div>
@@ -212,12 +227,15 @@ function Column({
   tab,
   heading,
   action,
+  summary,
   children,
 }: {
   value: ProjectTab;
   tab: ProjectTab;
   heading: string;
   action?: ReactNode;
+  /** One muted line under the list, such as "1 of 4 delivered". */
+  summary?: string | null;
   children: ReactNode;
 }) {
   return (
@@ -234,6 +252,11 @@ function Column({
         {action}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
+      {summary && (
+        <p className="shrink-0 border-t border-border pt-2 pb-1 text-label text-muted-foreground tabular-nums">
+          {summary}
+        </p>
+      )}
     </section>
   );
 }

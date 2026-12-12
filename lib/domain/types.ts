@@ -6,6 +6,7 @@ import type {
   invoices,
   projects,
 } from '../db/schema';
+import type { ProjectChores } from './attention';
 import type { ProjectBalance } from './standing';
 
 export type Project = typeof projects.$inferSelect;
@@ -22,11 +23,16 @@ export type AccountSettings = Omit<
 /** An invoice as the UI sees it: never the storage key or owner. */
 export type Invoice = Omit<typeof invoices.$inferSelect, 'pathname' | 'ownerId'>;
 
-export interface ProjectListItem extends Project, ProjectBalance {}
+/** A project as the command palette lists it. */
+export type ProjectSummary = Pick<Project, 'id' | 'client' | 'name' | 'paint' | 'archivedAt'>;
+
+export interface ProjectListItem extends Project, ProjectBalance, ProjectChores {}
 
 export interface ProjectDetail extends Project {
   charges: Charge[];
   furniture: FurnitureItem[];
+  /** Distinct titles of this project's time entries, newest first. */
+  recentTaskTitles: string[];
 }
 
 export interface InvoiceListItem extends Invoice {
