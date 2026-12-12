@@ -25,7 +25,7 @@ All feature work happens in a treehouse worktree.
 ## Architecture (layered)
 
 ```
-app/                 → Next.js App Router. Server Components read through services. Only auth and the invoice PDF remain in app/api.
+app/                 → Next.js App Router. Server Components read through services. Only auth, the invoice PDF, and the invoice CSV export (`/api/exports/invoices`) remain in app/api.
 lib/actions/         → 'use server' mutations: session → validate → service → revalidate → ActionResult
 lib/services/        → owner-bound business logic and Drizzle queries
 lib/invoices/pdf.ts  → invoice PDF rendering
@@ -119,7 +119,7 @@ No test, lint, or format scripts exist.
 - `/projects` — project list on phones; the first project on desktop, beside the sidebar from `projects/layout.tsx`, or `FirstProject` when there are none (`DefaultProject` in `projects/default-project.tsx`, which also sits behind the `/projects/new` drawer on desktop). The app says "project" everywhere (nav, list, empty states); the client's name is what each row shows.
 - `/projects/[id]` — project overview, rendered by `[id]/layout.tsx` so it stays mounted behind flows. Its `page.tsx` is intentionally empty.
 - Flows, each rendered in `FlowPanel`: `/projects/new`, `/projects/[id]/edit`, `/projects/[id]/log`, labelled **Add** (`?type=hours|furniture|charge` skips the type question; `parseLogType` in `log/log-types.ts`), `/projects/[id]/items/[itemId]`, `/projects/[id]/invoices/new`, `/projects/[id]/invoices/[invoiceId]`
-- `/earnings` — money received by month and by project, plus what is awaiting payment and overdue today (summed from `projects.list()`). A month with nothing received draws a baseline, never a bar.
+- `/earnings` — money received by month and by project, plus what is awaiting payment and overdue today (summed from `projects.list()`). `?range=6m|12m|ytd` (`parseEarningsRange` in `lib/domain/earnings.ts`) sets the months shown. Each month's bar stacks its clients' paints; tapping a project focuses the totals, labels, and insights (best month, monthly average, fees vs product split from `earningsInsights`) on it, and tapping a month focuses on that month. A month with nothing received draws a baseline, never a bar. Desktop links to the CSV of every invoice (`InvoiceService.exportRows`, `toCsv` in `lib/domain/csv.ts`).
 - `/settings` — Profile (name and business details) / Invoices tabs in one form (`?tab=` picks the first tab). The invoice style picker saves instantly; everything else saves with the form.
 - `/admin` — admin-only account list with impersonation
 - Routes under `/projects/[id]` load through `load-project.ts`, which renders not-found for a bad or unowned id.

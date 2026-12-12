@@ -60,6 +60,19 @@ const feesCents = sql<number>`coalesce((
   where ${qualified(invoiceLineItems.invoiceId)} = ${qualified(invoices.id)} and ${qualified(invoiceLineItems.kind)} <> 'furniture'
 ), 0)`.mapWith(Number);
 
+export interface InvoiceExportRow {
+  number: number;
+  client: string;
+  project: string;
+  createdAt: Date;
+  sentAt: Date | null;
+  dueAt: Date | null;
+  paidAt: Date | null;
+  totalCents: number;
+  feesCents: number;
+  productProfitCents: number;
+}
+
 export class InvoiceService {
   constructor(
     private readonly ownerId: string,
@@ -97,6 +110,26 @@ export class InvoiceService {
     return rows.flatMap(({ paidAt, ...row }) =>
       paidAt ? [{ ...row, paidAt }] : []
     );
+  }
+
+  /** Every invoice with its fee and product split, for the CSV export. */
+  async exportRows(): Promise<InvoiceExportRow[]> {
+    return db
+      .select({
+        number: invoices.number,
+        client: invoices.clientName,
+        project: invoices.projectName,
+        createdAt: invoices.createdAt,
+        sentAt: invoices.sentAt,
+        dueAt: invoices.dueAt,
+        paidAt: invoices.paidAt,
+        totalCents: invoices.totalCents,
+        feesCents,
+        productProfitCents,
+      })
+      .from(invoices)
+      .where(eq(invoices.ownerId, this.ownerId))
+      .orderBy(asc(invoices.number));
   }
 
   async get(id: string): Promise<InvoiceDetail | null> {
