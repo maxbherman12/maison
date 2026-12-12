@@ -115,7 +115,8 @@ No test, lint, or format scripts exist.
 ## Pages
 
 - `app/(app)/` — authenticated routes, wrapped by a layout that verifies the session, plus `error.tsx`, `loading.tsx`, and `not-found.tsx`. Loading states are `Skeleton` blocks (`components/ui/skeleton.tsx`) shaped like the page, never bare "Loading…" text; `projects/loading.tsx` renders inside the projects layout so the desktop sidebar stays put.
-- `app/(auth)/sign-in` — public Google sign-in page.
+- `app/(auth)/sign-in` — public Google sign-in page, beside (desktop) or under (phones) every paint painting down in turn.
+- `app/manifest.ts`, `app/icon.tsx` (32, 192, 512, and maskable), and `app/apple-icon.tsx` make Maison installable. The icon is drawn in `lib/brand/app-icon.tsx` (an "M" path on ink above a band of paints), so building it fetches no font. The images in `public/` are unused scaffold leftovers.
 - `/` — redirects to `/projects`
 - `/projects` — project list on phones; the first project on desktop, beside the sidebar from `projects/layout.tsx`, or `FirstProject` when there are none (`DefaultProject` in `projects/default-project.tsx`, which also sits behind the `/projects/new` drawer on desktop). The app says "project" everywhere (nav, list, empty states); the client's name is what each row shows.
 - `/projects/[id]` — project overview, rendered by `[id]/layout.tsx` so it stays mounted behind flows. Its `page.tsx` is intentionally empty.
@@ -124,7 +125,7 @@ No test, lint, or format scripts exist.
 - `/settings` — Profile (name and business details) / Invoices tabs in one form (`?tab=` picks the first tab). The invoice style picker saves instantly; everything else saves with the form.
 - `/admin` — admin-only account list with impersonation
 - Everywhere in the app: the command palette (`CommandPaletteProvider` in `app/(app)/layout.tsx`, from `projects.summaries()`) opens with ⌘K / Ctrl+K, `/`, `?`, or the header's Search button and jumps to projects, pages, and the open project's actions. Single keys (`SHORTCUTS` in `components/features/palette/commands.ts`) work outside fields and dialogs: N new project; on an active project A add, T log time, F add a piece, I invoice, E edit.
-- Routes under `/projects/[id]` load through `load-project.ts`, which renders not-found for a bad or unowned id.
+- Routes under `/projects/[id]` load through `load-project.ts`, which renders not-found for a bad or unowned id and reads the project once per request (`cache`). The project's own page sets `themeColor` to its paint, so a phone's status bar matches the wall; flows and every other page stay white.
 
 ## Layout and scrolling
 
@@ -176,6 +177,7 @@ No test, lint, or format scripts exist.
 - Let names wrap rather than truncate; clamp at two lines (`line-clamp-2`) so an ellipsis appears only when a name is genuinely long.
 - Corners are square, everywhere: toasts, chart bars, pips and step buttons included, with no drop shadows. The only colors are ink, the client's paint, and red for delete and overdue.
 - A paint has two roles. `bg-primary` is the wall: painted surfaces with `text-primary-foreground` on them. `paint-accent` (`bg-paint-accent`, `text-paint-accent`) is the paint as a mark on white — tab underlines, progress, status pips, the hours figure, checked boxes — and each paint's `accent` in `lib/domain/paints.ts` must reach 4.5:1 on white. Never put `bg-primary`/`text-primary` directly on white.
+- An empty list shows `EmptyState` (`components/ui/empty-state.tsx`): a small drawing (`time`, `furniture`, `invoices`, `earnings`) that assembles itself, one line, and an optional action. Add a drawing there for a new kind of list.
 - List section headings are `text-label font-medium text-foreground`; metadata beneath them stays `text-muted-foreground`.
 - Each client owns a paint from `lib/domain/paints.ts`. `paintStyle(paint)` overrides `--primary` on a wrapper, so `bg-primary` and default buttons inside take that color. Portalled content needs its own wrapper, which is why `FlowPanel` takes `paint`.
 - Motion lives in `globals.css` (`--ease-gallery`, `animate-*`) and is always `motion-safe:`; reduced motion also switches off view transitions.

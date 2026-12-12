@@ -26,6 +26,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Toast, useNotice } from '@/components/ui/toast';
 
 const ROW_CLASS = 'group flex min-h-14 min-w-0 flex-1 items-center gap-2.5 py-1.5';
@@ -71,10 +72,6 @@ function Chevron() {
   );
 }
 
-function Empty({ children }: { children: ReactNode }) {
-  return <p className="py-3.5 text-muted-foreground">{children}</p>;
-}
-
 /** Logged time and charges still waiting to be invoiced. */
 /** Invoice numbers by id, so a billed row can say which invoice it is on. */
 export type InvoiceNumbers = ReadonlyMap<string, number>;
@@ -97,7 +94,7 @@ export function TimeList({
     (item) => item.kind !== 'furniture'
   );
   if (items.length === 0) {
-    return <Empty>No time or charges waiting to be invoiced.</Empty>;
+    return <EmptyState art="time">No time or charges waiting to be invoiced.</EmptyState>;
   }
 
   return (
@@ -183,7 +180,9 @@ export function FurnitureList({
       );
     });
 
-  if (furniture.length === 0) return <Empty>No furniture yet.</Empty>;
+  if (furniture.length === 0) {
+    return <EmptyState art="furniture">No furniture yet.</EmptyState>;
+  }
 
   return (
     <>
@@ -255,7 +254,9 @@ export function InvoiceList({
   projectId: string;
   invoices: InvoiceListItem[];
 }) {
-  if (invoices.length === 0) return <Empty>No invoices yet.</Empty>;
+  if (invoices.length === 0) {
+    return <EmptyState art="invoices">No invoices yet.</EmptyState>;
+  }
 
   return (
     <ul>

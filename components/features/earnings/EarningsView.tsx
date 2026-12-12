@@ -14,6 +14,7 @@ import { formatMoneyWhole, sumCents } from '@/lib/domain/money';
 import { PAINTS } from '@/lib/domain/paints';
 import { cn } from '@/lib/utils';
 import { CountUp } from '@/components/ui/count-up';
+import { EmptyState } from '@/components/ui/empty-state';
 
 /** Short labels for the range switch; the long ones are for hover and screen readers. */
 const RANGE_LINKS: { range: EarningsRange; label: string; title: string }[] = [
@@ -179,11 +180,11 @@ export function EarningsView({
         </div>
 
         {clients.length === 0 ? (
-          <p className="py-3.5 text-muted-foreground">
+          <EmptyState art="earnings">
             {selectedKey
               ? 'Nothing received this month.'
               : 'Mark an invoice paid and it will appear here.'}
-          </p>
+          </EmptyState>
         ) : (
           <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {clients.map((row) => {
