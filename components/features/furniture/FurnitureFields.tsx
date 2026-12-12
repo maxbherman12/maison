@@ -116,6 +116,8 @@ export function FurniturePriceFields({
   const [trade, markup, clientPrice, customMarkup, customPrice, excludeTrade] = values;
   const piece = typedPiece({ trade, markup, clientPrice, customMarkup, customPrice, excludeTrade });
   const pricing = furniturePricing(piece, projectMarkupBps);
+  // Nothing to summarise until a price is typed: "Margin $0.00" says nothing.
+  const priced = typedNumber(trade) !== null || typedNumber(clientPrice) !== null;
 
   /** What trade plus markup comes to, ignoring any price typed over it. */
   const markupPrice = (current: PricedPiece) =>
@@ -201,11 +203,16 @@ export function FurniturePriceFields({
         </span>
       </label>
       <div className="flex flex-wrap items-center gap-x-3 text-label text-muted-foreground tabular-nums">
+        {/* Stays mounted, so screen readers hear the summary when it appears. */}
         <p aria-live="polite">
-          {piece.excludeTrade
-            ? `Bill ${formatMoney(pricing.billedCents)} fee only`
-            : `Margin ${formatMoney(marginCents(pricing.billedCents, pricing.costCents))}`}{' '}
-          · {pricingLabel(pricing)}
+          {priced && (
+            <>
+              {piece.excludeTrade
+                ? `Bill ${formatMoney(pricing.billedCents)} fee only`
+                : `Margin ${formatMoney(marginCents(pricing.billedCents, pricing.costCents))}`}{' '}
+              · {pricingLabel(pricing)}
+            </>
+          )}
         </p>
         {customPrice ? (
           <ResetButton onClick={resetPrice}>

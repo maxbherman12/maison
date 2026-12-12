@@ -28,7 +28,8 @@ function itemDetail(item: BillableItem): string {
     case 'charge':
       return formatDate(item.date);
     case 'furniture':
-      return [item.vendor, 'trade price'].filter(Boolean).join(' · ');
+      // The vendor only: trade is the designer's cost and never faces the client.
+      return item.vendor || 'Furniture';
   }
 }
 
@@ -52,6 +53,7 @@ export function InvoiceComposer({
   const items = buildBillableItems(project);
   const included = items.filter((item) => !excludedIds.has(item.id));
   const total = totalCents(included);
+  const allIncluded = excludedIds.size === 0;
 
   const toggle = (id: string) =>
     setExcludedIds((current) => {
@@ -105,8 +107,20 @@ export function InvoiceComposer({
   return (
     <>
       <FlowBody>
-        <div>
+        <div className="flex items-center justify-between gap-3">
           <FlowBack href={closeHref} />
+          <p className="text-label text-muted-foreground">
+            {included.length} of {items.length} included{' '}
+            <button
+              type="button"
+              onClick={() =>
+                setExcludedIds(allIncluded ? new Set(items.map((item) => item.id)) : new Set())
+              }
+              className="ml-1.5 inline-flex min-h-11 items-center text-foreground underline underline-offset-3"
+            >
+              {allIncluded ? 'Select none' : 'Select all'}
+            </button>
+          </p>
         </div>
         <InvoiceDocument
           label="Draft"
@@ -197,7 +211,11 @@ export function InvoiceComposer({
             )
           }
         >
-          {pending ? 'Creating…' : 'Create invoice'}
+          {pending
+            ? 'Creating…'
+            : included.length > 0
+              ? `Create invoice · ${formatMoney(total)}`
+              : 'Create invoice'}
         </Button>
       </FlowFooter>
     </>

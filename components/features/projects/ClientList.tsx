@@ -143,24 +143,23 @@ function RowStanding({ project }: { project: ProjectListItem }) {
     );
   }
 
-  const overdue = standing.kind === 'awaiting' && standing.overdueCents > 0;
+  const overdue = standing.overdueCents > 0;
 
   return (
     <span className="shrink-0 text-right tabular-nums">
       {formatMoneyWhole(standing.amountCents)}
-      <span
-        className={cn(
-          'flex items-center justify-end gap-1.5 text-label',
-          overdue ? 'text-destructive' : 'text-muted-foreground'
-        )}
-      >
-        {overdue && <i className="size-2 bg-destructive" aria-hidden="true" />}
-        {overdue
-          ? `${formatMoneyWhole(standing.overdueCents)} overdue`
-          : standing.kind === 'ready'
-            ? 'to invoice'
-            : 'awaiting'}
-      </span>
+      {/* An overdue amount says more than "awaiting", so it takes that line. */}
+      {!(overdue && standing.kind === 'awaiting') && (
+        <span className="block text-label text-muted-foreground">
+          {standing.kind === 'ready' ? 'to invoice' : 'awaiting'}
+        </span>
+      )}
+      {overdue && (
+        <span className="flex items-center justify-end gap-1.5 text-label text-destructive">
+          <i className="size-2 bg-destructive" aria-hidden="true" />
+          {formatMoneyWhole(standing.overdueCents)} overdue
+        </span>
+      )}
     </span>
   );
 }
