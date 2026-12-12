@@ -92,6 +92,13 @@
       "when": 1797094663000,
       "tag": "0012_project_share_token",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797117835754,
+      "tag": "0013_remove_timer_and_budget",
+      "breakpoints": true
     }
   ]
 }

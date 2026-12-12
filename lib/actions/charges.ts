@@ -5,23 +5,17 @@ import {
   FlatChargeSchema,
   LogHoursSchema,
 } from '@/lib/validators/charges';
-import { z } from 'zod';
 import { IdSchema } from '@/lib/validators/fields';
 import type { ActionResult } from './result';
 import { runAction } from './run-action';
 
-/** Logs time. `fromTimer` also stops the project's timer, which the hours came from. */
 export async function logHours(
   projectId: unknown,
-  input: unknown,
-  fromTimer: unknown = false
+  input: unknown
 ): Promise<ActionResult<{ id: string }>> {
-  return runAction(async ({ charges, timer }) => {
-    const id = IdSchema.parse(projectId);
-    const charge = await charges.logHours(id, LogHoursSchema.parse(input));
-    if (z.boolean().parse(fromTimer)) await timer.clearFor(id);
-    return charge;
-  });
+  return runAction(({ charges }) =>
+    charges.logHours(IdSchema.parse(projectId), LogHoursSchema.parse(input))
+  );
 }
 
 export async function addFlatCharge(

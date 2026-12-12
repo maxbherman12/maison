@@ -6,7 +6,6 @@ import { FurnitureService } from './furniture';
 import { InvoiceService } from './invoices';
 import { ProjectService } from './projects';
 import { SettingsService } from './settings';
-import { TimerService } from './timer';
 
 const blobStore = createBlobStore();
 
@@ -19,7 +18,6 @@ function createServices(ownerId: string, ownerName: string) {
     furniture: new FurnitureService(ownerId, blobStore),
     invoices: new InvoiceService(ownerId, blobStore, settings, ownerName),
     settings,
-    timer: new TimerService(ownerId),
   };
 }
 

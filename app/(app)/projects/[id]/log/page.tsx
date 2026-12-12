@@ -9,13 +9,10 @@ export default async function ProjectLogPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ type?: string; timer?: string }>;
+  searchParams: Promise<{ type?: string }>;
 }) {
-  const { project, services } = await loadProject(params);
-  const { type, timer: fromTimer } = await searchParams;
-  // Stopping the timer lands here; it only counts if it is on this project.
-  const timer = fromTimer === '1' ? await services.timer.get() : null;
-  const timerStartedAt = timer?.projectId === project.id ? timer.startedAt : undefined;
+  const { project } = await loadProject(params);
+  const { type } = await searchParams;
 
   return (
     <FlowPanel
@@ -26,11 +23,7 @@ export default async function ProjectLogPage({
       {project.archivedAt ? (
         <ArchivedNotice project={project} closeHref={`/projects/${project.id}`} />
       ) : (
-        <ProjectLog
-          project={project}
-          initialType={timerStartedAt ? 'hours' : parseLogType(type)}
-          timerStartedAt={timerStartedAt}
-        />
+        <ProjectLog project={project} initialType={parseLogType(type)} />
       )}
     </FlowPanel>
   );

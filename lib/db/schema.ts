@@ -81,8 +81,6 @@ export const projects = pgTable(
     // Default markup on this project's furniture, in basis points.
     markupBps: integer('markup_bps').notNull().default(0),
     paint: paint('paint').notNull().default('verdigris'),
-    // What the client means to spend on the project, if they said.
-    budgetCents: integer('budget_cents'),
     // The unguessable key of the client's read-only page (/c/<token>). Null
     // while the page is off; replacing it kills the old link.
     shareToken: text('share_token'),
@@ -95,10 +93,6 @@ export const projects = pgTable(
     index('projects_owner_id_idx').on(table.ownerId),
     uniqueIndex('projects_share_token_unique').on(table.shareToken),
     check('projects_hourly_rate_positive', sql`${table.hourlyRateCents} > 0`),
-    check(
-      'projects_budget_positive',
-      sql`${table.budgetCents} is null or ${table.budgetCents} > 0`
-    ),
     check(
       'projects_markup_valid',
       sql`${table.markupBps} between 0 and ${sql.raw(String(MAX_MARKUP_BPS))}`
@@ -249,17 +243,3 @@ export const furnitureItems = pgTable(
     ),
   ]
 );
-
-/**
- * The account's running timer, at most one, so a timer started on the phone
- * at a site visit can be stopped from the laptop.
- */
-export const timers = pgTable('timers', {
-  ownerId: uuid('owner_id')
-    .primaryKey()
-    .references(() => user.id, { onDelete: 'cascade' }),
-  projectId: uuid('project_id')
-    .notNull()
-    .references(() => projects.id, { onDelete: 'cascade' }),
-  startedAt: timestamptz('started_at').notNull().defaultNow(),
-});

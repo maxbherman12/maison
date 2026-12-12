@@ -20,13 +20,8 @@ export async function updateProject(
   );
 }
 
-/** Files a project away; a timer running on it stops, since it can take no more time. */
 export async function archiveProject(id: unknown): Promise<ActionResult> {
-  return runAction(async ({ projects, timer }) => {
-    const projectId = IdSchema.parse(id);
-    await projects.setArchived(projectId, true);
-    await timer.clearFor(projectId);
-  });
+  return runAction(({ projects }) => projects.setArchived(IdSchema.parse(id), true));
 }
 
 export async function restoreProject(id: unknown): Promise<ActionResult> {

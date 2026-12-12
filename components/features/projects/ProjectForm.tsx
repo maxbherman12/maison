@@ -59,7 +59,6 @@ export function ProjectForm({
       clientPhone: project?.clientPhone ?? '',
       hourlyRate: project ? centsToInput(project.hourlyRateCents) : initialHourlyRate,
       markup: project ? markupToInput(project.markupBps) : '0',
-      budget: project?.budgetCents ? centsToInput(project.budgetCents) : '',
       paint: project?.paint ?? initialPaint,
     },
   });
@@ -157,16 +156,6 @@ export function ProjectForm({
                   error={errors.markup}
                 />
               </div>
-              <TextField
-                label="Budget"
-                hint="Optional. The project shows how much of it is spent."
-                type="number"
-                step="0.01"
-                inputMode="decimal"
-                prefix="$"
-                {...register('budget')}
-                error={errors.budget}
-              />
             </FormSection>
 
             <fieldset>

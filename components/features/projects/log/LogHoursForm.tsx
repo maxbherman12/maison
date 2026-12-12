@@ -135,15 +135,12 @@ export function TaskStep({
   header,
   hours,
   date,
-  fromTimer,
   onSaved,
 }: {
   project: ProjectDetail;
   header: ReactNode;
   hours: number;
   date: string;
-  /** The hours came from the running timer, which saving stops. */
-  fromTimer: boolean;
   onSaved: (entry: SavedEntry) => void;
 }) {
   const { run, pending, error } = useAction();
@@ -153,7 +150,7 @@ export function TaskStep({
     event.preventDefault();
     const title = note.trim();
     run(
-      () => logHours(project.id, { title, date, hours: String(hours) }, fromTimer),
+      () => logHours(project.id, { title, date, hours: String(hours) }),
       ({ id }) =>
         onSaved({
           id,

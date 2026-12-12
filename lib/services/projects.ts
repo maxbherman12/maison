@@ -4,7 +4,7 @@ import { and, asc, desc, eq, getTableColumns, isNotNull, isNull, max, sql } from
 import { db } from '@/lib/db/client';
 import { charges, furnitureItems, invoices, projects } from '@/lib/db/schema';
 import { isUuid } from '@/lib/domain/ids';
-import type { ProjectDetail, ProjectListItem, ProjectSummary } from '@/lib/domain/types';
+import type { ProjectDetail, ProjectListItem } from '@/lib/domain/types';
 import { AppError } from '@/lib/errors';
 import type { ProjectInput } from '@/lib/validators/projects';
 import { ARCHIVED_MESSAGE } from './scope';
@@ -51,31 +51,6 @@ const photoVersion = sql<string | null>`left(md5(${photoPathname}), 8)`;
 /** How many recent time-entry titles the log flow offers as suggestions. */
 const RECENT_TASK_LIMIT = 5;
 
-/** Chores for "Needs attention" (lib/domain/attention.ts). */
-const unsentCount = sql<number>`(
-  select count(*) from ${invoices}
-  where ${qualified(invoices.projectId)} = ${qualified(projects.id)}
-    and ${qualified(invoices.sentAt)} is null and ${qualified(invoices.paidAt)} is null
-)`.mapWith(Number);
-
-const toOrderCount = sql<number>`(
-  select count(*) from ${furnitureItems}
-  where ${qualified(furnitureItems.projectId)} = ${qualified(projects.id)}
-    and ${qualified(furnitureItems.status)} = 'Pending'
-)`.mapWith(Number);
-
-const lateCount = sql<number>`(
-  select count(*) from ${furnitureItems}
-  where ${qualified(furnitureItems.projectId)} = ${qualified(projects.id)}
-    and ${qualified(furnitureItems.status)} <> 'Delivered'
-    and ${qualified(furnitureItems.expectedOn)} < current_date
-)`.mapWith(Number);
-
-const oldestPendingOn = sql<string | null>`(
-  select min(${qualified(charges.date)})::text from ${charges}
-  where ${qualified(charges.projectId)} = ${qualified(projects.id)} and ${qualified(charges.invoiceId)} is null
-)`;
-
 export class ProjectService {
   constructor(private readonly ownerId: string) {}
 
@@ -86,25 +61,6 @@ export class ProjectService {
         outstandingCents,
         awaitingCents,
         overdueCents,
-        unsentCount,
-        toOrderCount,
-        lateCount,
-        oldestPendingOn,
-      })
-      .from(projects)
-      .where(eq(projects.ownerId, this.ownerId))
-      .orderBy(asc(projects.createdAt));
-  }
-
-  /** Just enough to find a project: for the command palette on every page. */
-  summaries(): Promise<ProjectSummary[]> {
-    return db
-      .select({
-        id: projects.id,
-        client: projects.client,
-        name: projects.name,
-        paint: projects.paint,
-        archivedAt: projects.archivedAt,
       })
       .from(projects)
       .where(eq(projects.ownerId, this.ownerId))

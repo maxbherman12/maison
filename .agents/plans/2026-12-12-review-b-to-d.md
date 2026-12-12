@@ -131,3 +131,11 @@ Public route `app/(share)/c/[token]/page.tsx`, outside the authenticated group; 
 - `@property` registration makes `--primary` typed; an invalid value would fall back to the initial ink. All paints are hex.
 - `projects.list()` grows more correlated subqueries (F3, F5). Fine at a designer's scale; indexes exist on the foreign keys.
 - The client page is the first unauthenticated data path. Its service is separate, token-only, and selects an explicit column list.
+
+## Revision after review (2026-12-12)
+
+The user cut four pieces after trying the branch locally: the timer (10), the command palette and shortcuts (11), Needs attention (14, and late pieces joining it from 30), and the budget (F6, 31). They are removed in one commit on top of the stack rather than by rewriting F3 and F6, so the reviewed history stays intact and anyone who already ran 0009–0012 keeps a valid migration chain. Migration `0013_remove_timer_and_budget` drops `timers` and `projects.budget_cents`; on a fresh database 0009/0011 create them and 0013 drops them.
+
+*Alternative rejected:* deleting migrations 0009 and 0011 and regenerating the later snapshots. Cleaner history, but any database that already applied them (the user's local one) would be left with a journal Drizzle no longer recognises.
+
+Kept from F3: recent task chips, column summaries, the invoice timeline and Email reminder, and the `cn()` type-scale fix. Kept from F5: the red "Late" delivery note on furniture rows.

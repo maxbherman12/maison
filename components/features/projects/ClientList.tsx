@@ -4,16 +4,13 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ChevronRight, Plus } from 'lucide-react';
 import { useGuide } from '@/components/features/guide/GuideProvider';
-import { needsAttention } from '@/lib/domain/attention';
 import { formatMoneyWhole } from '@/lib/domain/money';
 import { PAINTS } from '@/lib/domain/paints';
 import { defaultProjectId } from '@/lib/domain/projects';
 import { projectStanding } from '@/lib/domain/standing';
 import type { ProjectListItem } from '@/lib/domain/types';
 import { cn } from '@/lib/utils';
-import { TimingBadge } from '@/components/features/timer/TimerControl';
 import { buttonVariants } from '@/components/ui/button';
-import { AttentionList } from './AttentionList';
 import { WallTransition } from './WallTransition';
 
 /** Every project and where its money stands. The whole list on phones, a sidebar on desktop. */
@@ -58,7 +55,6 @@ export function ClientList({
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-4 md:px-2.5">
-          <AttentionList lines={needsAttention(projects)} />
           <ul>
             {active.map((project, index) => (
               <ProjectRow
@@ -142,7 +138,6 @@ function ProjectRow({
           <span className="block truncate text-label text-muted-foreground">
             {project.name}
           </span>
-          <TimingBadge projectId={project.id} color={PAINTS[project.paint].accent} />
         </span>
         <RowStanding project={project} />
       </Link>
