@@ -208,7 +208,7 @@ export function FurnitureList({
                 {[
                   item.invoiceId
                     ? billedOn(invoiceNumbers, item.invoiceId)
-                    : `${formatMoney(furnitureBilledCents(item, project.markupBps))} to invoice`,
+                    : `${formatMoney(furnitureBilledCents(item, project))} to invoice`,
                   item.vendor,
                 ]
                   .filter(Boolean)

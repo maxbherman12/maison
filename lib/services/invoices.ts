@@ -161,7 +161,10 @@ export class InvoiceService {
     const id = crypto.randomUUID();
     const pathname = `invoices/${this.ownerId}/${id}.pdf`;
     let uploaded = false;
-    const settings = await this.settings.get();
+    const [settings, excludeTrade] = await Promise.all([
+      this.settings.get(),
+      this.settings.excludesTrade(),
+    ]);
     const issuer = invoiceIssuer(settings, this.ownerName);
 
     try {
@@ -207,6 +210,7 @@ export class InvoiceService {
           charges: pendingCharges,
           furniture: pendingFurniture,
           markupBps: project.markupBps,
+          excludeTrade,
         });
         if (items.length !== itemIds.length) {
           throw new AppError(
@@ -260,14 +264,18 @@ export class InvoiceService {
             .set({ invoiceId: id })
             .where(inArray(charges.id, pendingCharges.map((row) => row.id)));
         }
-        // Freeze each piece's client price, so a later markup change cannot
-        // alter what an invoiced piece shows. The billed amount derives from
-        // it, trade, and exclude_trade, all locked from here on.
+        // Freeze each piece's client price and whether the client paid trade,
+        // so a later markup or account change cannot alter what an invoiced piece shows.
+        // The billed amount derives from these and trade, all locked from here on.
         for (const item of items) {
           if (item.kind !== 'furniture') continue;
           await tx
             .update(furnitureItems)
-            .set({ invoiceId: id, clientPriceCents: item.priceCents })
+            .set({
+              invoiceId: id,
+              clientPriceCents: item.priceCents,
+              excludeTrade: item.excludeTrade,
+            })
             .where(eq(furnitureItems.id, item.id));
         }
 

@@ -1,6 +1,6 @@
 import { FURNITURE_STATUSES, type FurnitureStatus } from './furniture';
 import { sumCents } from './money';
-import { furniturePricing } from './pricing';
+import { furniturePricing, type ProjectPricing } from './pricing';
 import type { Charge, FurnitureRecord } from './types';
 
 export const BILLABLE_KINDS = ['hours', 'charge', 'furniture'] as const;
@@ -36,6 +36,8 @@ export interface FurnitureBillable extends BillableBase {
   costCents: number;
   /** The full client price, frozen on the piece at invoicing. Never printed. */
   priceCents: number;
+  /** Whether the client paid trade, also frozen on the piece at invoicing. */
+  excludeTrade: boolean;
   vendor: string;
   status: FurnitureStatus;
 }
@@ -57,9 +59,9 @@ function chargeToBillable(charge: Charge): HoursBillable | ChargeBillable {
 
 function furnitureToBillable(
   item: FurnitureRecord,
-  markupBps: number
+  project: ProjectPricing
 ): FurnitureBillable {
-  const pricing = furniturePricing(item, markupBps);
+  const pricing = furniturePricing(item, project);
   return {
     kind: 'furniture',
     id: item.id,
@@ -67,6 +69,7 @@ function furnitureToBillable(
     amountCents: pricing.billedCents,
     costCents: pricing.costCents,
     priceCents: pricing.priceCents,
+    excludeTrade: pricing.excludeTrade,
     vendor: item.vendor,
     status: item.status,
   };
@@ -78,12 +81,12 @@ function furnitureToBillable(
  * invoice composer, and generated invoices all use this, so they cannot
  * disagree about what is billed or in what order.
  */
-export function buildBillableItems(rows: {
-  charges: readonly Charge[];
-  furniture: readonly FurnitureRecord[];
-  /** The project's markup, applied to pieces without their own price. */
-  markupBps: number;
-}): BillableItem[] {
+export function buildBillableItems(
+  rows: ProjectPricing & {
+    charges: readonly Charge[];
+    furniture: readonly FurnitureRecord[];
+  }
+): BillableItem[] {
   const work = rows.charges
     .filter((charge) => charge.invoiceId === null)
     .map(chargeToBillable)
@@ -91,7 +94,7 @@ export function buildBillableItems(rows: {
 
   const furniture = rows.furniture
     .filter((item) => item.invoiceId === null)
-    .map((item) => furnitureToBillable(item, rows.markupBps))
+    .map((item) => furnitureToBillable(item, rows))
     .sort(
       (a, b) =>
         FURNITURE_STATUSES.indexOf(a.status) -

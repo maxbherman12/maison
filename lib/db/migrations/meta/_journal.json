@@ -99,6 +99,13 @@
       "when": 1797117835754,
       "tag": "0013_remove_timer_and_budget",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797179900020,
+      "tag": "0014_account_exclude_trade",
+      "breakpoints": true
     }
   ]
 }

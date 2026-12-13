@@ -22,10 +22,13 @@ export interface FurnitureItem extends FurnitureRecord {
 }
 export type InvoiceLineItem = typeof invoiceLineItems.$inferSelect;
 
-/** An account's settings as the UI sees them: never the owner or timestamps. */
+/**
+ * An account's settings as the settings form sees them: never the owner or
+ * timestamps, nor `excludeTrade`, which has no UI yet (see `ProjectDetail`).
+ */
 export type AccountSettings = Omit<
   typeof accountSettings.$inferSelect,
-  'ownerId' | 'updatedAt' | 'guideSeenAt'
+  'ownerId' | 'updatedAt' | 'guideSeenAt' | 'excludeTrade'
 >;
 
 /** An invoice as the UI sees it: never the storage key or owner. */
@@ -39,6 +42,8 @@ export interface ProjectDetail extends Project {
   furniture: FurnitureItem[];
   /** Distinct titles of this project's time entries, newest first. */
   recentTaskTitles: string[];
+  /** The account's setting: clients pay vendors directly, so furniture bills only the markup. */
+  excludeTrade: boolean;
 }
 
 export interface InvoiceListItem extends Invoice {

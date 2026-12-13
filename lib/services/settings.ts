@@ -12,6 +12,8 @@ const {
   ownerId: _ownerId,
   updatedAt: _updatedAt,
   guideSeenAt: _guideSeenAt,
+  // Not on the settings form yet, so the form can never overwrite it.
+  excludeTrade: _excludeTrade,
   ...publicColumns
 } = getTableColumns(accountSettings);
 
@@ -47,6 +49,16 @@ export class SettingsService {
         target: accountSettings.ownerId,
         set: { invoiceStyle },
       });
+  }
+
+  /** Whether this account's clients pay vendors directly, so furniture bills only the markup. */
+  async excludesTrade(): Promise<boolean> {
+    const [row] = await db
+      .select({ excludeTrade: accountSettings.excludeTrade })
+      .from(accountSettings)
+      .where(eq(accountSettings.ownerId, this.ownerId))
+      .limit(1);
+    return row?.excludeTrade ?? false;
   }
 
   /** Whether the designer has closed the first-run guide. */

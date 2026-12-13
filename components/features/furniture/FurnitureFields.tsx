@@ -12,6 +12,7 @@ import {
   percentToBps,
   pricingLabel,
   type PricedPiece,
+  type ProjectPricing,
 } from '@/lib/domain/pricing';
 import { cn } from '@/lib/utils';
 import {
@@ -75,7 +76,7 @@ function typedNumber(value: string | undefined): number | null {
 
 type PriceValues = Pick<
   FurnitureFormValues,
-  'trade' | 'markup' | 'clientPrice' | 'customMarkup' | 'customPrice' | 'excludeTrade'
+  'trade' | 'markup' | 'clientPrice' | 'customMarkup' | 'customPrice'
 >;
 
 /** The piece as the form currently describes it, for live pricing. */
@@ -86,7 +87,8 @@ export function typedPiece(values: Partial<PriceValues>): PricedPiece {
     tradeCents: dollarsToCents(typedNumber(values.trade) ?? 0),
     markupBps: values.customMarkup && markup !== null ? percentToBps(markup) : null,
     clientPriceCents: values.customPrice && clientPrice !== null ? dollarsToCents(clientPrice) : null,
-    excludeTrade: values.excludeTrade ?? false,
+    // A pending piece follows the account on whether the client paid trade.
+    excludeTrade: null,
   };
 }
 
@@ -97,11 +99,12 @@ export function typedPiece(values: Partial<PriceValues>): PricedPiece {
  * default value back in counts as a reset.
  */
 export function FurniturePriceFields({
-  projectMarkupBps,
+  project,
 }: {
-  /** The project's markup, which an unchanged piece markup inherits. */
-  projectMarkupBps: number;
+  /** The project's markup, which an unchanged piece markup inherits, and the account's trade rule. */
+  project: ProjectPricing;
 }) {
+  const projectMarkupBps = project.markupBps;
   const {
     register,
     control,
@@ -111,17 +114,17 @@ export function FurniturePriceFields({
   } = useFormContext<FurnitureFormValues>();
   const values = useWatch({
     control,
-    name: ['trade', 'markup', 'clientPrice', 'customMarkup', 'customPrice', 'excludeTrade'],
+    name: ['trade', 'markup', 'clientPrice', 'customMarkup', 'customPrice'],
   });
-  const [trade, markup, clientPrice, customMarkup, customPrice, excludeTrade] = values;
-  const piece = typedPiece({ trade, markup, clientPrice, customMarkup, customPrice, excludeTrade });
-  const pricing = furniturePricing(piece, projectMarkupBps);
+  const [trade, markup, clientPrice, customMarkup, customPrice] = values;
+  const piece = typedPiece({ trade, markup, clientPrice, customMarkup, customPrice });
+  const pricing = furniturePricing(piece, project);
   // Nothing to summarise until a price is typed: "Margin $0.00" says nothing.
   const priced = typedNumber(trade) !== null || typedNumber(clientPrice) !== null;
 
   /** What trade plus markup comes to, ignoring any price typed over it. */
   const markupPrice = (current: PricedPiece) =>
-    furniturePriceCents({ ...current, clientPriceCents: null }, projectMarkupBps);
+    furniturePriceCents({ ...current, clientPriceCents: null }, project);
 
   // Called from input handlers, not an effect: a price the designer has not
   // taken over keeps following trade and markup as they type.
@@ -132,7 +135,7 @@ export function FurniturePriceFields({
       'clientPrice',
       getValues('trade').trim() === ''
         ? ''
-        : centsToInput(furniturePriceCents(current, projectMarkupBps))
+        : centsToInput(furniturePriceCents(current, project))
     );
   };
 
@@ -189,25 +192,12 @@ export function FurniturePriceFields({
           error={errors.clientPrice}
         />
       </div>
-      <label className="flex min-h-11 cursor-pointer items-center gap-3">
-        <input
-          type="checkbox"
-          className="size-4 shrink-0 rounded-none accent-paint-accent"
-          {...register('excludeTrade')}
-        />
-        <span>
-          Exclude trade price
-          <span className="block text-label text-muted-foreground">
-            Check if the client paid the vendor
-          </span>
-        </span>
-      </label>
       <div className="flex flex-wrap items-center gap-x-3 text-label text-muted-foreground tabular-nums">
         {/* Stays mounted, so screen readers hear the summary when it appears. */}
         <p aria-live="polite">
           {priced && (
             <>
-              {piece.excludeTrade
+              {pricing.excludeTrade
                 ? `Bill ${formatMoney(pricing.billedCents)} fee only`
                 : `Margin ${formatMoney(marginCents(pricing.billedCents, pricing.costCents))}`}{' '}
               · {pricingLabel(pricing)}
@@ -324,16 +314,16 @@ export function FurnitureDeliveryFields({ rooms }: { rooms: readonly string[] })
 
 /** Every field on one screen, for editing a piece. */
 export function FurnitureFields({
-  projectMarkupBps,
+  project,
   rooms,
 }: {
-  projectMarkupBps: number;
+  project: ProjectPricing;
   rooms: readonly string[];
 }) {
   return (
     <>
       <FurniturePieceFields />
-      <FurniturePriceFields projectMarkupBps={projectMarkupBps} />
+      <FurniturePriceFields project={project} />
       <FurnitureStatusField />
       <FurnitureDeliveryFields rooms={rooms} />
       <details>

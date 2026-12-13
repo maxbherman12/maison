@@ -2,13 +2,22 @@ import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { and, asc, desc, eq, getTableColumns, isNotNull, isNull, max, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
-import { charges, furnitureItems, invoices, projects } from '@/lib/db/schema';
+import { accountSettings, charges, furnitureItems, invoices, projects } from '@/lib/db/schema';
 import { isUuid } from '@/lib/domain/ids';
 import type { ProjectDetail, ProjectListItem } from '@/lib/domain/types';
 import { AppError } from '@/lib/errors';
 import type { ProjectInput } from '@/lib/validators/projects';
 import { ARCHIVED_MESSAGE } from './scope';
 import { qualified } from './sql';
+
+/**
+ * Whether the project's owner has clients pay vendors directly. Lives on the
+ * account, read here so pending pieces can follow it.
+ */
+const accountExcludesTrade = sql<boolean>`coalesce((
+  select ${qualified(accountSettings.excludeTrade)} from ${accountSettings}
+  where ${qualified(accountSettings.ownerId)} = ${qualified(projects.ownerId)}
+), false)`;
 
 /** Everything on a project that has not been billed yet. */
 const outstandingCents = sql<number>`(
@@ -22,7 +31,8 @@ const outstandingCents = sql<number>`(
       (${qualified(furnitureItems.tradeCents)}::bigint
         * (10000 + coalesce(${qualified(furnitureItems.markupBps)}, ${qualified(projects.markupBps)}))
         + 5000) / 10000
-    ) - case when ${qualified(furnitureItems.excludeTrade)} then ${qualified(furnitureItems.tradeCents)} else 0 end, 0))
+    ) - case when coalesce(${qualified(furnitureItems.excludeTrade)}, ${accountExcludesTrade})
+      then ${qualified(furnitureItems.tradeCents)} else 0 end, 0))
     from ${furnitureItems}
     where ${qualified(furnitureItems.projectId)} = ${qualified(projects.id)} and ${qualified(furnitureItems.invoiceId)} is null
   ), 0)
@@ -71,7 +81,7 @@ export class ProjectService {
     if (!isUuid(id)) return null;
 
     const [project] = await db
-      .select()
+      .select({ ...getTableColumns(projects), excludeTrade: accountExcludesTrade })
       .from(projects)
       .where(this.isOwned(id))
       .limit(1);

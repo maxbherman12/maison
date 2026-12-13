@@ -17,7 +17,13 @@ import {
 import type { ActionResult } from '@/lib/actions/result';
 import { useAction } from '@/lib/actions/use-action';
 import { centsToInput, formatMoney } from '@/lib/domain/money';
-import { furniturePriceCents, furniturePricing, marginCents, markupToInput } from '@/lib/domain/pricing';
+import {
+  furniturePriceCents,
+  furniturePricing,
+  marginCents,
+  markupToInput,
+  type ProjectPricing,
+} from '@/lib/domain/pricing';
 import type { Charge, FurnitureItem } from '@/lib/domain/types';
 import {
   EditHoursSchema,
@@ -203,14 +209,14 @@ export function EditChargeForm({ charge, closeHref }: FormProps & { charge: Char
 /** What both furniture edit screens need besides the piece. */
 interface FurnitureFormProps extends FormProps {
   item: FurnitureItem;
-  projectMarkupBps: number;
+  project: ProjectPricing;
   /** Rooms already used on the project, suggested in the Room field. */
   rooms: readonly string[];
 }
 
 export function EditFurnitureForm({
   item,
-  projectMarkupBps,
+  project,
   rooms,
   closeHref,
 }: FurnitureFormProps) {
@@ -223,11 +229,10 @@ export function EditFurnitureForm({
       vendor: item.vendor,
       retail: centsToInput(item.retailCents),
       trade: centsToInput(item.tradeCents),
-      markup: markupToInput(item.markupBps ?? projectMarkupBps),
-      clientPrice: centsToInput(furniturePriceCents(item, projectMarkupBps)),
+      markup: markupToInput(item.markupBps ?? project.markupBps),
+      clientPrice: centsToInput(furniturePriceCents(item, project)),
       customMarkup: item.markupBps !== null,
       customPrice: item.clientPriceCents !== null,
-      excludeTrade: item.excludeTrade,
       link: item.link,
       tags: item.tags.join(', '),
       notes: item.notes,
@@ -250,7 +255,7 @@ export function EditFurnitureForm({
         error={error}
       >
         <ItemPhotoField itemId={item.id} photoVersion={item.photoVersion} />
-        <FurnitureFields projectMarkupBps={projectMarkupBps} rooms={rooms} />
+        <FurnitureFields project={project} rooms={rooms} />
       </EditFrame>
     </FormProvider>
   );
@@ -262,12 +267,12 @@ export function EditFurnitureForm({
  */
 export function InvoicedFurnitureForm({
   item,
-  projectMarkupBps,
+  project,
   rooms,
   closeHref,
 }: FurnitureFormProps) {
-  // Invoicing froze the client price on the row, so this is what was billed.
-  const { billedCents, costCents } = furniturePricing(item, projectMarkupBps);
+  // Invoicing froze the client price and excludeTrade on the row, so this is what was billed.
+  const { billedCents, costCents, excludeTrade } = furniturePricing(item, project);
   const router = useRouter();
   const { run, pending, error } = useAction();
   const form = useForm<FurnitureDeliveryFormValues>({
@@ -294,7 +299,7 @@ export function InvoicedFurnitureForm({
           {[
             item.vendor,
             `Trade ${formatMoney(item.tradeCents)}`,
-            item.excludeTrade && 'Client paid trade',
+            excludeTrade && 'Client paid trade',
             `Billed ${formatMoney(billedCents)}`,
             `Margin ${formatMoney(marginCents(billedCents, costCents))}`,
           ]
