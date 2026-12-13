@@ -28,7 +28,7 @@ function itemForm(project: ProjectDetail, itemId: string) {
 
   const props = {
     item,
-    projectMarkupBps: project.markupBps,
+    project,
     rooms: projectRooms(project.furniture),
     closeHref,
   };

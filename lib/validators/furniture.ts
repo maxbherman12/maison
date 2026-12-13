@@ -25,8 +25,6 @@ const furnitureFields = {
   clientPrice: optionalNullableMoneyField('Enter a valid client price'),
   customMarkup: z.boolean().default(false),
   customPrice: z.boolean().default(false),
-  // Checked when the client paid the vendor: only the markup is billed.
-  excludeTrade: z.boolean().default(false),
   link: LinkField,
   room: optionalText,
   expectedOn: OptionalDateField,

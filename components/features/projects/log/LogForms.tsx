@@ -94,7 +94,7 @@ const FURNITURE_STAGES = {
     body: ({ project }: StageContext) => (
       <>
         <FurniturePieceFields />
-        <FurniturePriceFields projectMarkupBps={project.markupBps} />
+        <FurniturePriceFields project={project} />
       </>
     ),
   },
@@ -147,7 +147,6 @@ export function LogFurnitureForm({
       clientPrice: '',
       customMarkup: false,
       customPrice: false,
-      excludeTrade: false,
       link: '',
       tags: '',
       notes: '',
@@ -171,11 +170,12 @@ export function LogFurnitureForm({
         return { ok: true as const, data: { ...added.data, photoFailed } };
       },
       ({ id, photoFailed }) => {
-        const pricing = furniturePricing(typedPiece(values), project.markupBps);
+        const pricing = furniturePricing(typedPiece(values), project);
         onSaved({
           id,
           kind: 'furniture',
-          amountCents: pricing.priceCents,
+          // What goes on the invoice: only the fee when the client paid trade.
+          amountCents: pricing.billedCents,
           summary:
             `${values.name}, at ${pricingLabel(pricing)}.` +
             (photoFailed ? ' The photo did not upload; add it from Edit.' : ''),
