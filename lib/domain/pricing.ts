@@ -74,6 +74,20 @@ export function furnitureBilledCents(item: PricedPiece, projectMarkupBps: number
   return furniturePricing(item, projectMarkupBps).billedCents;
 }
 
+/**
+ * The markup a piece is billed at, as printed on the invoice: the markup
+ * applied, or for a fixed price the markup that price implies over trade.
+ * Null when there is no trade to measure against.
+ */
+export function effectiveMarkupBps(
+  { markupBps, priceCents }: Pick<FurniturePricing, 'markupBps' | 'priceCents'>,
+  tradeCents: number
+): number | null {
+  if (markupBps !== null) return markupBps;
+  if (tradeCents <= 0) return null;
+  return Math.round(((priceCents - tradeCents) * BPS) / tradeCents);
+}
+
 export function marginCents(priceCents: number, tradeCents: number): number {
   return priceCents - tradeCents;
 }

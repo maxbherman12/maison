@@ -24,7 +24,6 @@ export default async function NewInvoicePage({
       ) : (
         <InvoiceComposer
           project={project}
-          issueDate={new Date()}
           settings={settings}
           issuer={invoiceIssuer(settings, user.name)}
         />

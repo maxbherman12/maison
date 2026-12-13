@@ -1,17 +1,11 @@
 import { FURNITURE_STATUSES, type FurnitureStatus } from './furniture';
 import { sumCents } from './money';
-import { furniturePricing } from './pricing';
+import { effectiveMarkupBps, furniturePricing } from './pricing';
 import type { Charge, FurnitureRecord } from './types';
 
 export const BILLABLE_KINDS = ['hours', 'charge', 'furniture'] as const;
 
 export type BillableKind = (typeof BILLABLE_KINDS)[number];
-
-export const BILLABLE_KIND_LABELS: Record<BillableKind, string> = {
-  hours: 'Hours',
-  charge: 'Charge',
-  furniture: 'Furniture',
-};
 
 interface BillableBase {
   id: string;
@@ -36,6 +30,8 @@ export interface FurnitureBillable extends BillableBase {
   costCents: number;
   /** The full client price, frozen on the piece at invoicing. Never printed. */
   priceCents: number;
+  /** The markup printed as the trade fee (`effectiveMarkupBps`), or null. */
+  markupBps: number | null;
   vendor: string;
   status: FurnitureStatus;
 }
@@ -67,6 +63,7 @@ function furnitureToBillable(
     amountCents: pricing.billedCents,
     costCents: pricing.costCents,
     priceCents: pricing.priceCents,
+    markupBps: effectiveMarkupBps(pricing, item.tradeCents),
     vendor: item.vendor,
     status: item.status,
   };

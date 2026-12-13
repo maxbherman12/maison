@@ -1,72 +1,89 @@
+import 'server-only';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import fontkit from '@pdf-lib/fontkit';
 import {
   PDFDocument,
   type PDFFont,
   type PDFPage,
   type RGB,
-  StandardFonts,
   rgb,
+  setCharacterSpacing,
 } from 'pdf-lib';
-import { BILLABLE_KIND_LABELS, type BillableKind } from '@/lib/domain/billing';
-import { formatDate } from '@/lib/domain/dates';
 import {
-  invoiceStyleTokens,
-  type InvoiceStyle,
-  type InvoiceStyleTokens,
-} from '@/lib/domain/invoice-styles';
+  invoiceSections,
+  lineDate,
+  lineTradeFee,
+  type InvoiceLine,
+  type InvoiceSection,
+} from '@/lib/domain/invoice-lines';
 import { formatInvoiceNumber } from '@/lib/domain/invoices';
 import { formatMoney } from '@/lib/domain/money';
 import type { InvoiceIssuer } from '@/lib/domain/settings';
 
 export interface InvoicePdfInput {
+  /** Document metadata only: the number is not printed on the page. */
   number: number;
-  issuedAt: Date;
-  style: InvoiceStyle;
   from: InvoiceIssuer;
   clientName: string;
   projectName: string;
   address: string;
   paymentNote: string;
-  /** The client's paint as `#rrggbb`, used by styles with a paint accent. */
+  /** The client's paint accent as `#rrggbb`: the stripe, headings, and total. */
   accentColor: string;
   totalCents: number;
-  lineItems: readonly {
-    kind: BillableKind;
-    title: string;
-    amountCents: number;
-  }[];
+  lines: readonly InvoiceLine[];
 }
 
+// Letter, in points. The layout mirrors `InvoiceDocument`.
 const PAGE = { width: 612, height: 792 };
-const MARGIN = 54;
-const RIGHT = PAGE.width - MARGIN;
-const CENTER = PAGE.width / 2;
-const ROW_HEIGHT = 24;
-const BOTTOM = MARGIN + 28;
-const AMOUNT_COLUMN_WIDTH = 100;
-const TOTAL_BOX_WIDTH = 230;
-/** Room kept clear of the left letterhead for the invoice number. */
-const LETTERHEAD_RESERVE = 180;
+const LEFT = 54;
+const RIGHT = PAGE.width - LEFT;
+const WIDTH = RIGHT - LEFT;
+const STRIPE = 6;
+const TOP = PAGE.height - STRIPE - 36;
+const BOTTOM = 54;
+
+// One family, two weights, four sizes.
+const SIZE = { label: 9, body: 10, name: 13.5, total: 15 };
+const LEADING = { label: 12, body: 14 };
+const ROW = 20;
+const SECTION_GAP = 24;
+const COLUMN_GAP = 9;
+/** Values print in caps with a little air between the letters. */
+const CAPS_TRACKING = 0.4;
 
 const INK = rgb(0.16, 0.16, 0.14);
-const MUTED = rgb(0.45, 0.45, 0.41);
-const RULE = rgb(0.87, 0.87, 0.84);
-const PAPER = rgb(1, 1, 1);
+const MUTED = rgb(0.45, 0.45, 0.42);
+const RULE = rgb(0.87, 0.86, 0.83);
 
-interface Fonts {
-  regular: PDFFont;
-  bold: PDFFont;
-  serif: PDFFont;
+const FONT_DIR = path.join(process.cwd(), 'lib/invoices/fonts');
+let fontFiles: Promise<[Buffer, Buffer]> | undefined;
+
+/** Jost Regular and Medium, read once per server instance. */
+function loadFontFiles() {
+  fontFiles ??= Promise.all([
+    readFile(path.join(FONT_DIR, 'Jost-Regular.ttf')),
+    readFile(path.join(FONT_DIR, 'Jost-Medium.ttf')),
+  ]);
+  return fontFiles;
 }
 
-/** Everything a drawing step needs about the document being built. */
-interface Context {
-  input: InvoicePdfInput;
-  tokens: InvoiceStyleTokens;
-  fonts: Fonts;
+interface TextStyle {
+  font: PDFFont;
+  size: number;
+  color?: RGB;
+  caps?: boolean;
+}
+
+interface Column {
+  x: number;
+  width: number;
+  align?: 'right';
 }
 
 /**
- * The standard PDF fonts only cover Latin text, and pdf-lib throws on anything
+ * The embedded font covers Latin text only, and pdf-lib throws on anything
  * else. A title with an emoji must not be able to block an invoice, so
  * unsupported characters are replaced instead.
  */
@@ -81,25 +98,35 @@ function encodable(text: string, font: PDFFont): string {
     .join('');
 }
 
-function fit(text: string, font: PDFFont, size: number, maxWidth: number): string {
-  if (font.widthOfTextAtSize(text, size) <= maxWidth) return text;
+function tracking(style: TextStyle): number {
+  return style.caps ? CAPS_TRACKING : 0;
+}
+
+function prepare(text: string, style: TextStyle): string {
+  return encodable(style.caps ? text.toUpperCase() : text, style.font);
+}
+
+function measure(text: string, style: TextStyle): number {
+  return style.font.widthOfTextAtSize(text, style.size) + tracking(style) * text.length;
+}
+
+function fit(text: string, style: TextStyle, maxWidth: number): string {
+  if (measure(text, style) <= maxWidth) return text;
 
   let end = text.length;
-  while (end > 0 && font.widthOfTextAtSize(`${text.slice(0, end)}...`, size) > maxWidth) {
-    end -= 1;
-  }
+  while (end > 0 && measure(`${text.slice(0, end)}...`, style) > maxWidth) end -= 1;
   return `${text.slice(0, end).trimEnd()}...`;
 }
 
-/** Breaks text into encodable lines no wider than `maxWidth`, keeping its own line breaks. */
-function wrap(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
+/** Breaks text into prepared lines no wider than `maxWidth`, keeping its own line breaks. */
+function wrap(text: string, style: TextStyle, maxWidth: number): string[] {
   return text.split('\n').flatMap((paragraph) => {
-    const words = encodable(paragraph, font).split(' ').filter(Boolean);
+    const words = prepare(paragraph, style).split(' ').filter(Boolean);
     const lines: string[] = [];
     let line = '';
     for (const word of words) {
       const candidate = line ? `${line} ${word}` : word;
-      if (line && font.widthOfTextAtSize(candidate, size) > maxWidth) {
+      if (line && measure(candidate, style) > maxWidth) {
         lines.push(line);
         line = word;
       } else {
@@ -107,8 +134,34 @@ function wrap(text: string, font: PDFFont, size: number, maxWidth: number): stri
       }
     }
     if (line) lines.push(line);
-    return lines.map((current) => fit(current, font, size, maxWidth));
+    return lines.map((current) => fit(current, style, maxWidth));
   });
+}
+
+/** Draws prepared text at `x`, or ending at `right`. */
+function draw(
+  page: PDFPage,
+  text: string,
+  y: number,
+  style: TextStyle,
+  at: { x: number } | { right: number }
+) {
+  const spacing = tracking(style);
+  // The last letter's spacing trails it, so it does not count toward the edge.
+  const x = 'x' in at ? at.x : at.right - measure(text, style) + spacing;
+  if (spacing) page.pushOperators(setCharacterSpacing(spacing));
+  page.drawText(text, { x, y, size: style.size, font: style.font, color: style.color ?? INK });
+  if (spacing) page.pushOperators(setCharacterSpacing(0));
+}
+
+/** Prepares, fits, and draws one line of text in a column. */
+function drawCell(page: PDFPage, text: string, y: number, style: TextStyle, column: Column) {
+  const safe = fit(prepare(text, style), style, column.width);
+  draw(page, safe, y, style, column.align === 'right' ? { right: column.x + column.width } : column);
+}
+
+function drawRule(page: PDFPage, y: number, color: RGB) {
+  page.drawLine({ start: { x: LEFT, y }, end: { x: RIGHT, y }, thickness: 0.75, color });
 }
 
 function hexToRgb(hex: string): RGB {
@@ -116,257 +169,147 @@ function hexToRgb(hex: string): RGB {
   return rgb(((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255);
 }
 
-function drawLeft(
-  page: PDFPage,
-  text: string,
-  y: number,
-  font: PDFFont,
-  size: number,
-  color = INK,
-  x = MARGIN,
-  maxWidth = RIGHT - x
-) {
-  page.drawText(fit(encodable(text, font), font, size, maxWidth), {
-    x,
-    y,
-    size,
-    font,
-    color,
-  });
-}
-
-function drawRight(
-  page: PDFPage,
-  text: string,
-  y: number,
-  font: PDFFont,
-  size: number,
-  color = INK,
-  right = RIGHT
-) {
-  const safe = encodable(text, font);
-  page.drawText(safe, {
-    x: right - font.widthOfTextAtSize(safe, size),
-    y,
-    size,
-    font,
-    color,
-  });
-}
-
-function drawCentered(
-  page: PDFPage,
-  text: string,
-  y: number,
-  font: PDFFont,
-  size: number,
-  color = INK
-) {
-  const safe = fit(encodable(text, font), font, size, RIGHT - MARGIN);
-  page.drawText(safe, {
-    x: CENTER - font.widthOfTextAtSize(safe, size) / 2,
-    y,
-    size,
-    font,
-    color,
-  });
-}
-
-function drawRule(page: PDFPage, y: number, color = RULE) {
-  page.drawLine({
-    start: { x: MARGIN, y },
-    end: { x: RIGHT, y },
-    thickness: 0.75,
-    color,
-  });
-}
-
-/** Letterhead, sender details, and invoice number. Returns the next baseline. */
-function drawLetterhead(page: PDFPage, { input, tokens, fonts }: Context): number {
-  const number = `Invoice ${formatInvoiceNumber(input.number)}`;
-  const issued = `Issued ${formatDate(input.issuedAt)}`;
-  const details = input.from.details.split('\n').filter(Boolean);
-  const letterhead = tokens.letterheadFont === 'serif' ? fonts.serif : fonts.bold;
-
-  if (tokens.accent === 'paint-bar') {
-    page.drawRectangle({
-      x: 0,
-      y: PAGE.height - 10,
-      width: PAGE.width,
-      height: 10,
-      color: hexToRgb(input.accentColor),
-    });
-  }
-
-  // The business name is never shortened: it wraps onto as many lines as it needs.
-  if (tokens.letterheadAlign === 'center') {
-    let y = PAGE.height - MARGIN - 26;
-    wrap(input.from.name, letterhead, 30, RIGHT - MARGIN).forEach((line, index) => {
-      if (index > 0) y -= 32;
-      drawCentered(page, line, y, letterhead, 30);
-    });
-    if (details.length > 0) {
-      y -= 20;
-      drawCentered(page, details.join('  ·  '), y, fonts.regular, 9, MUTED);
-    }
-    y -= 26;
-    drawCentered(page, `${number}  ·  ${issued}`.toUpperCase(), y, fonts.bold, 8, MUTED);
-    return y - 40;
-  }
-
-  const top = PAGE.height - MARGIN - 22;
-  const nameWidth = RIGHT - MARGIN - LETTERHEAD_RESERVE;
-  drawRight(page, number, top + 6, fonts.bold, 13);
-  drawRight(page, issued, top - 10, fonts.regular, 10, MUTED);
-
-  let y = top;
-  wrap(input.from.name, letterhead, 22, nameWidth).forEach((line, index) => {
-    if (index > 0) y -= 24;
-    page.drawText(line, { x: MARGIN, y, size: 22, font: letterhead, color: INK });
-  });
-
-  y -= 4;
-  for (const line of details) {
-    y -= 13;
-    drawLeft(page, line, y, fonts.regular, 9, MUTED, MARGIN, nameWidth);
-  }
-  return Math.min(y, top - 10) - 34;
-}
-
-function drawBillTo(page: PDFPage, y: number, { input, fonts }: Context): number {
-  drawLeft(page, 'BILL TO', y, fonts.bold, 8, MUTED);
-  y -= 18;
-  drawLeft(page, input.clientName, y, fonts.bold, 13);
-  y -= 16;
-  drawLeft(page, input.projectName, y, fonts.regular, 11, MUTED);
-
-  for (const line of input.address.split('\n').filter((part) => part.trim())) {
-    y -= 14;
-    drawLeft(page, line, y, fonts.regular, 10, MUTED);
-  }
-
-  return y - 28;
-}
-
-function drawColumnHeadings(page: PDFPage, y: number, { tokens, fonts }: Context): number {
-  if (tokens.headings === 'band') {
-    page.drawRectangle({
-      x: MARGIN,
-      y: y - 7,
-      width: RIGHT - MARGIN,
-      height: 20,
-      color: INK,
-    });
-    drawLeft(page, 'DESCRIPTION', y, fonts.bold, 8, PAPER, MARGIN + 8);
-    drawRight(page, 'AMOUNT', y, fonts.bold, 8, PAPER, RIGHT - 8);
-    return y - 28;
-  }
-
-  drawLeft(page, 'DESCRIPTION', y, fonts.bold, 8, MUTED);
-  drawRight(page, 'AMOUNT', y, fonts.bold, 8, MUTED);
-  drawRule(page, y - 8);
-  return y - 26;
-}
-
-function drawTotal(page: PDFPage, y: number, { input, tokens, fonts }: Context) {
-  const amount = formatMoney(input.totalCents);
-
-  if (tokens.total === 'box') {
-    const left = RIGHT - TOTAL_BOX_WIDTH;
-    page.drawRectangle({
-      x: left,
-      y: y - 22,
-      width: TOTAL_BOX_WIDTH,
-      height: 34,
-      borderColor: INK,
-      borderWidth: 1,
-    });
-    drawLeft(page, 'TOTAL DUE', y - 9, fonts.bold, 8, MUTED, left + 12);
-    drawRight(page, amount, y - 10, fonts.bold, 14, INK, RIGHT - 12);
-    return;
-  }
-
-  drawRule(page, y + 10, tokens.letterheadAlign === 'center' ? INK : RULE);
-  drawRight(page, `Total due  ${amount}`, y - 12, fonts.bold, 14);
+/** A section's three columns, split 15/65/20 (services) or 65/15/20 (furnishings). */
+function sectionColumns(section: InvoiceSection): readonly [Column, Column, Column] {
+  const [first, second] = section.key === 'services' ? [0.15, 0.65] : [0.65, 0.15];
+  const secondX = LEFT + WIDTH * first;
+  const amountX = secondX + WIDTH * second;
+  return [
+    { x: LEFT, width: WIDTH * first - COLUMN_GAP },
+    {
+      x: secondX,
+      width: WIDTH * second - COLUMN_GAP,
+      align: section.key === 'furnishings' ? 'right' : undefined,
+    },
+    { x: amountX, width: RIGHT - amountX, align: 'right' },
+  ];
 }
 
 /** Renders a complete, paginated invoice. Pure: same input, same document. */
 export async function renderInvoicePdf(input: InvoicePdfInput): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
+  pdf.registerFontkit(fontkit);
   pdf.setTitle(`Invoice ${formatInvoiceNumber(input.number)}`);
 
-  const ctx: Context = {
-    input,
-    tokens: invoiceStyleTokens(input.style),
-    fonts: {
-      regular: await pdf.embedFont(StandardFonts.Helvetica),
-      bold: await pdf.embedFont(StandardFonts.HelveticaBold),
-      serif: await pdf.embedFont(StandardFonts.TimesRoman),
-    },
+  const [regularBytes, mediumBytes] = await loadFontFiles();
+  const regular = await pdf.embedFont(regularBytes, { subset: true });
+  const medium = await pdf.embedFont(mediumBytes, { subset: true });
+  const accent = hexToRgb(input.accentColor);
+
+  const label: TextStyle = { font: regular, size: SIZE.label, color: MUTED };
+  const body: TextStyle = { font: regular, size: SIZE.body };
+  const value: TextStyle = { ...body, caps: true };
+  const heading: TextStyle = { font: medium, size: SIZE.body, color: accent };
+  // Per column: date, description, amount; or piece, trade fee, amount.
+  const rowStyles = {
+    services: [{ ...value, color: MUTED }, value, body],
+    furnishings: [value, body, body],
+  } as const;
+
+  const addPage = () => {
+    const next = pdf.addPage([PAGE.width, PAGE.height]);
+    next.drawRectangle({
+      x: 0,
+      y: PAGE.height - STRIPE,
+      width: PAGE.width,
+      height: STRIPE,
+      color: accent,
+    });
+    return next;
   };
-  const { fonts, tokens } = ctx;
-  const inset = tokens.headings === 'band' ? 8 : 0;
-
-  const addPage = () => pdf.addPage([PAGE.width, PAGE.height]);
-  const continuationTop = PAGE.height - MARGIN;
-
   let page = addPage();
-  let y = drawColumnHeadings(page, drawBillTo(page, drawLetterhead(page, ctx), ctx), ctx);
 
-  for (const item of input.lineItems) {
-    if (y < BOTTOM) {
-      page = addPage();
-      y = drawColumnHeadings(page, continuationTop, ctx);
-    }
-
-    const label = `${item.title}  (${BILLABLE_KIND_LABELS[item.kind]})`;
-    drawLeft(
-      page,
-      label,
-      y,
-      fonts.regular,
-      11,
-      INK,
-      MARGIN + inset,
-      RIGHT - MARGIN - AMOUNT_COLUMN_WIDTH
-    );
-    drawRight(page, formatMoney(item.amountCents), y, fonts.regular, 11, INK, RIGHT - inset);
-    if (tokens.rows === 'ruled') drawRule(page, y - 9);
-    y -= ROW_HEIGHT;
+  // Letterhead. The business name wraps rather than shortens. `y` is always
+  // the baseline of the last line drawn.
+  const name: TextStyle = { font: medium, size: SIZE.name };
+  let y = TOP - SIZE.name;
+  wrap(input.from.name, name, WIDTH).forEach((line, index) => {
+    if (index > 0) y -= SIZE.name + 3;
+    draw(page, line, y, name, { x: LEFT });
+  });
+  y -= 4;
+  for (const line of input.from.details.split('\n').filter(Boolean)) {
+    y -= LEADING.label;
+    drawCell(page, line, y, label, { x: LEFT, width: WIDTH });
   }
 
-  if (y < BOTTOM + 24) {
+  // Billed to.
+  y -= SECTION_GAP + LEADING.label;
+  draw(page, 'Billed to', y, label, { x: LEFT });
+  y -= LEADING.body;
+  drawCell(page, input.clientName, y, { font: medium, size: SIZE.body, caps: true }, { x: LEFT, width: WIDTH });
+  for (const line of [input.projectName, ...input.address.split('\n')]) {
+    if (!line.trim()) continue;
+    y -= LEADING.label;
+    drawCell(page, line, y, { ...label, caps: true }, { x: LEFT, width: WIDTH });
+  }
+
+  /** Column headings over a light rule at `top`; returns the first row's baseline. */
+  const drawHeadings = (section: InvoiceSection, top: number) => {
+    sectionColumns(section).forEach((column, index) => {
+      drawCell(page, section.columns[index], top, label, column);
+    });
+    drawRule(page, top - 6, RULE);
+    return top - 6 - 16;
+  };
+
+  for (const section of invoiceSections(input.lines)) {
+    // Keep the title, headings, and first row together.
+    let titleY = y - SECTION_GAP - SIZE.body;
+    if (titleY - LEADING.body - 22 < BOTTOM) {
+      page = addPage();
+      titleY = TOP - SIZE.body;
+    }
+    draw(page, section.title, titleY, heading, { x: LEFT });
+
+    let rowY = drawHeadings(section, titleY - LEADING.body - 4);
+    section.lines.forEach((line, index) => {
+      if (index > 0) rowY -= ROW;
+      if (rowY < BOTTOM) {
+        page = addPage();
+        rowY = drawHeadings(section, TOP - SIZE.label);
+      }
+      const amount = formatMoney(line.amountCents);
+      const values =
+        section.key === 'services'
+          ? [lineDate(line), line.title, amount]
+          : [line.title, lineTradeFee(line), amount];
+      sectionColumns(section).forEach((column, index) => {
+        drawCell(page, values[index], rowY, rowStyles[section.key][index], column);
+      });
+    });
+    y = rowY;
+  }
+
+  // Under an ink rule: the payment note on the left, the total on the right.
+  const note = wrap(input.paymentNote.trim(), body, WIDTH * 0.6);
+  const closingHeight = 12 + SIZE.label + Math.max(note.length * LEADING.body, SIZE.total + 4);
+  let ruleY = y - 8 - SECTION_GAP;
+  if (ruleY - closingHeight < BOTTOM) {
     page = addPage();
-    y = continuationTop - 24;
+    ruleY = TOP;
   }
+  drawRule(page, ruleY, INK);
+  const closingY = ruleY - 12 - SIZE.label;
 
-  drawTotal(page, y, ctx);
-  y -= 64;
-
-  const note = wrap(input.paymentNote.trim(), fonts.regular, 10, RIGHT - MARGIN);
   if (note.length > 0) {
-    if (y - note.length * 14 < BOTTOM) {
-      page = addPage();
-      y = continuationTop - 12;
-    }
-    drawLeft(page, 'PAYMENT', y, fonts.bold, 8, MUTED);
-    for (const line of note) {
-      y -= 14;
-      page.drawText(line, { x: MARGIN, y, size: 10, font: fonts.regular, color: INK });
-    }
+    draw(page, 'Payment', closingY, label, { x: LEFT });
+    note.forEach((line, index) => {
+      draw(page, line, closingY - LEADING.body * (index + 1), body, { x: LEFT });
+    });
   }
+  const total: TextStyle = { font: medium, size: SIZE.total, color: accent };
+  draw(page, 'Total due', closingY, label, { right: RIGHT });
+  draw(page, prepare(formatMoney(input.totalCents), total), closingY - SIZE.total - 4, total, {
+    right: RIGHT,
+  });
 
   const pages = pdf.getPages();
-  pages.forEach((current, index) => {
-    drawRight(
-      current,
-      `${formatInvoiceNumber(input.number)}  ·  Page ${index + 1} of ${pages.length}`,
-      MARGIN - 18,
-      fonts.regular,
-      9,
-      MUTED
-    );
-  });
+  if (pages.length > 1) {
+    pages.forEach((current, index) => {
+      draw(current, `Page ${index + 1} of ${pages.length}`, BOTTOM - 28, label, { right: RIGHT });
+    });
+  }
 
   return pdf.save();
 }
