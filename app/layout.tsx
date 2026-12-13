@@ -25,7 +25,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${marcellus.variable} ${jost.variable}`}>
-      <body className="flex h-full flex-col overflow-hidden antialiased">
+      {/* Fixed, like FlowPanel: iOS 26 shifts an in-flow 100%-height body up
+          under the Dynamic Island, so the safe-area padding misses. */}
+      <body className="fixed inset-0 flex flex-col overflow-hidden antialiased">
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
