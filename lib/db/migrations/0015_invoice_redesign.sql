@@ -1,5 +1,5 @@
-ALTER TABLE "invoice_line_items" ADD COLUMN "date" date;--> statement-breakpoint
-ALTER TABLE "invoice_line_items" ADD COLUMN "markup_bps" integer;--> statement-breakpoint
+ALTER TABLE "invoice_line_items" ADD COLUMN IF NOT EXISTS "date" date;--> statement-breakpoint
+ALTER TABLE "invoice_line_items" ADD COLUMN IF NOT EXISTS "markup_bps" integer;--> statement-breakpoint
 -- Backfill what existing invoices now print. Dates come from the billed
 -- charges. The trade fee is the markup the frozen client price was reached
 -- with when the piece's or project's markup reproduces it exactly, otherwise

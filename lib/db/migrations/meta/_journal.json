@@ -103,8 +103,15 @@
     {
       "idx": 14,
       "version": "7",
-      "when": 1797276339551,
-      "tag": "0014_invoice_redesign",
+      "when": 1797179900020,
+      "tag": "0014_account_exclude_trade",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797276519002,
+      "tag": "0015_invoice_redesign",
       "breakpoints": true
     }
   ]

@@ -1,5 +1,5 @@
 {
-  "id": "a207aaf6-9dc0-41a9-934e-6bbeff7ec367",
+  "id": "80a92d52-c877-45ee-8da5-bbd36ef6bedb",
   "prevId": "9c816898-2906-4cbc-8f09-f9ce2a1a1615",
   "version": "7",
   "dialect": "postgresql",
@@ -75,6 +75,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "exclude_trade": {
+          "name": "exclude_trade",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "updated_at": {
           "name": "updated_at",
@@ -303,8 +310,7 @@
           "name": "exclude_trade",
           "type": "boolean",
           "primaryKey": false,
-          "notNull": true,
-          "default": false
+          "notNull": false
         },
         "link": {
           "name": "link",
@@ -443,6 +449,10 @@
         "furniture_items_client_price_valid": {
           "name": "furniture_items_client_price_valid",
           "value": "\"furniture_items\".\"client_price_cents\" is null or \"furniture_items\".\"client_price_cents\" >= 0"
+        },
+        "furniture_items_exclude_trade_frozen": {
+          "name": "furniture_items_exclude_trade_frozen",
+          "value": "\"furniture_items\".\"invoice_id\" is null or \"furniture_items\".\"exclude_trade\" is not null"
         }
       },
       "isRLSEnabled": false
@@ -491,18 +501,6 @@
         },
         "cost_cents": {
           "name": "cost_cents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "date": {
-          "name": "date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "markup_bps": {
-          "name": "markup_bps",
           "type": "integer",
           "primaryKey": false,
           "notNull": false

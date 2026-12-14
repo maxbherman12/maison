@@ -6,9 +6,10 @@
  * Precedence, one rule: a fixed client price wins; otherwise the piece's own
  * markup; otherwise the project's markup.
  *
- * When the client paid the vendor directly (`excludeTrade`), the piece
- * bills only what sits above trade, never below zero, and costs the designer
- * nothing.
+ * When the designer's clients pay vendors directly (the account's
+ * `excludeTrade`), a piece bills only what sits above trade, never below zero,
+ * and costs the designer nothing. A pending piece follows the account until
+ * invoicing freezes the choice on it.
  */
 
 /** 1000%. */
@@ -36,42 +37,57 @@ export interface FurniturePricing {
   source: PriceSource;
   /** The markup applied, or null for a fixed price. */
   markupBps: number | null;
+  /** Whether the client paid trade, so only the markup is billed. */
+  excludeTrade: boolean;
 }
 
 export interface PricedPiece {
   tradeCents: number;
   markupBps: number | null;
   clientPriceCents: number | null;
-  /** True when the client paid the vendor, so only the markup is billed. */
+  /** Frozen at invoicing; null while pending, so the piece follows the account. */
+  excludeTrade: boolean | null;
+}
+
+/** What a piece inherits: its project's markup and its account's trade rule. A `ProjectDetail` satisfies it. */
+export interface ProjectPricing {
+  markupBps: number;
+  /** The account setting: clients pay vendors directly, so furniture bills only the markup. */
   excludeTrade: boolean;
 }
 
-function billed(item: PricedPiece, priceCents: number) {
-  return item.excludeTrade
-    ? { billedCents: Math.max(priceCents - item.tradeCents, 0), costCents: 0 }
-    : { billedCents: priceCents, costCents: item.tradeCents };
+function billed(tradeCents: number, priceCents: number, excludeTrade: boolean) {
+  return excludeTrade
+    ? { billedCents: Math.max(priceCents - tradeCents, 0), costCents: 0, excludeTrade }
+    : { billedCents: priceCents, costCents: tradeCents, excludeTrade };
 }
 
 export function furniturePricing(
   item: PricedPiece,
-  projectMarkupBps: number
+  project: ProjectPricing
 ): FurniturePricing {
+  const excludeTrade = item.excludeTrade ?? project.excludeTrade;
   if (item.clientPriceCents !== null) {
     const priceCents = item.clientPriceCents;
-    return { priceCents, ...billed(item, priceCents), source: 'fixed', markupBps: null };
+    return {
+      priceCents,
+      ...billed(item.tradeCents, priceCents, excludeTrade),
+      source: 'fixed',
+      markupBps: null,
+    };
   }
   const source = item.markupBps === null ? 'project' : 'item';
-  const markupBps = item.markupBps ?? projectMarkupBps;
+  const markupBps = item.markupBps ?? project.markupBps;
   const priceCents = markupPriceCents(item.tradeCents, markupBps);
-  return { priceCents, ...billed(item, priceCents), source, markupBps };
+  return { priceCents, ...billed(item.tradeCents, priceCents, excludeTrade), source, markupBps };
 }
 
-export function furniturePriceCents(item: PricedPiece, projectMarkupBps: number): number {
-  return furniturePricing(item, projectMarkupBps).priceCents;
+export function furniturePriceCents(item: PricedPiece, project: ProjectPricing): number {
+  return furniturePricing(item, project).priceCents;
 }
 
-export function furnitureBilledCents(item: PricedPiece, projectMarkupBps: number): number {
-  return furniturePricing(item, projectMarkupBps).billedCents;
+export function furnitureBilledCents(item: PricedPiece, project: ProjectPricing): number {
+  return furniturePricing(item, project).billedCents;
 }
 
 /**

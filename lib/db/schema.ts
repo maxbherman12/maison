@@ -51,6 +51,9 @@ export const accountSettings = pgTable(
     paymentNote: text('payment_note').notNull().default(''),
     // When the designer first closed the "How Maison works" guide.
     guideSeenAt: timestamptz('guide_seen_at'),
+    // True when this designer's clients pay vendors directly, so furniture bills
+    // only the markup. No UI yet: set it in Postgres.
+    excludeTrade: boolean('exclude_trade').notNull().default(false),
     updatedAt: timestamptz('updated_at')
       .notNull()
       .defaultNow()
@@ -217,8 +220,9 @@ export const furnitureItems = pgTable(
     // A fixed price that beats any markup while pending; once invoiced, the
     // price that was billed.
     clientPriceCents: integer('client_price_cents'),
-    // True when the client paid the vendor directly: only the markup is billed.
-    excludeTrade: boolean('exclude_trade').notNull().default(false),
+    // Whether the client paid trade. Null while pending follows the account
+    // setting; invoicing freezes it, like the client price.
+    excludeTrade: boolean('exclude_trade'),
     link: text('link').notNull().default(''),
     tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
     notes: text('notes').notNull().default(''),
@@ -248,6 +252,10 @@ export const furnitureItems = pgTable(
     check(
       'furniture_items_client_price_valid',
       sql`${table.clientPriceCents} is null or ${table.clientPriceCents} >= 0`
+    ),
+    check(
+      'furniture_items_exclude_trade_frozen',
+      sql`${table.invoiceId} is null or ${table.excludeTrade} is not null`
     ),
   ]
 );
