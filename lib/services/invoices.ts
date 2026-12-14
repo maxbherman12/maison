@@ -41,8 +41,8 @@ import { qualified } from './sql';
 
 const FIRST_INVOICE_NUMBER = 1042;
 
-// The storage key and owner never leave the server.
-const { pathname: _pathname, ownerId: _ownerId, ...publicColumns } =
+// The storage key and owner never leave the server; the style is retired.
+const { pathname: _pathname, ownerId: _ownerId, style: _style, ...publicColumns } =
   getTableColumns(invoices);
 
 const lineItemCount = sql<number>`(

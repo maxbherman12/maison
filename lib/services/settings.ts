@@ -11,6 +11,7 @@ const {
   ownerId: _ownerId,
   updatedAt: _updatedAt,
   guideSeenAt: _guideSeenAt,
+  invoiceStyle: _invoiceStyle,
   ...publicColumns
 } = getTableColumns(accountSettings);
 

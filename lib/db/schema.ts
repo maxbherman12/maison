@@ -25,6 +25,10 @@ const createdAt = () => timestamptz('created_at').notNull().defaultNow();
 export const furnitureStatus = pgEnum('furniture_status', FURNITURE_STATUSES);
 export const billableKind = pgEnum('billable_kind', BILLABLE_KINDS);
 export const paint = pgEnum('paint', PAINT_NAMES);
+// Retired: there is one invoice design now. Kept until main no longer reads
+// these columns; dropping them is the follow-up in
+// .agents/plans/2026-12-13-invoice-redesign.md.
+export const invoiceStyle = pgEnum('invoice_style', ['gallery', 'ledger', 'atelier']);
 
 /**
  * Per-account preferences: business details, invoice terms, and defaults. The
@@ -41,6 +45,8 @@ export const accountSettings = pgTable(
     businessEmail: text('business_email').notNull().default(''),
     businessPhone: text('business_phone').notNull().default(''),
     defaultHourlyRateCents: integer('default_hourly_rate_cents'),
+    // Retired, unused (see `invoiceStyle`).
+    invoiceStyle: invoiceStyle('invoice_style').notNull().default('gallery'),
     paymentTermsDays: integer('payment_terms_days').notNull().default(14),
     paymentNote: text('payment_note').notNull().default(''),
     // When the designer first closed the "How Maison works" guide.
@@ -115,6 +121,8 @@ export const invoices = pgTable(
     clientName: text('client_name').notNull(),
     projectName: text('project_name').notNull(),
     address: text('address').notNull(),
+    // Retired, unused (see `invoiceStyle`).
+    style: invoiceStyle('style').notNull().default('gallery'),
     // The sender, snapshotted for the same reason.
     fromName: text('from_name').notNull().default(''),
     fromDetails: text('from_details').notNull().default(''),

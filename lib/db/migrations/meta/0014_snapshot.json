@@ -1,5 +1,5 @@
 {
-  "id": "edbe736b-9496-4d12-a317-abd8d47cb38b",
+  "id": "a207aaf6-9dc0-41a9-934e-6bbeff7ec367",
   "prevId": "9c816898-2906-4cbc-8f09-f9ce2a1a1615",
   "version": "7",
   "dialect": "postgresql",
@@ -47,6 +47,14 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
+        },
+        "invoice_style": {
+          "name": "invoice_style",
+          "type": "invoice_style",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'gallery'"
         },
         "payment_terms_days": {
           "name": "payment_terms_days",
@@ -605,6 +613,14 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "style": {
+          "name": "style",
+          "type": "invoice_style",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'gallery'"
         },
         "from_name": {
           "name": "from_name",
@@ -1304,6 +1320,15 @@
         "Ordered",
         "In transit",
         "Delivered"
+      ]
+    },
+    "public.invoice_style": {
+      "name": "invoice_style",
+      "schema": "public",
+      "values": [
+        "gallery",
+        "ledger",
+        "atelier"
       ]
     },
     "public.paint": {

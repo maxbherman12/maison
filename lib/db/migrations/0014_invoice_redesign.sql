@@ -15,7 +15,4 @@ UPDATE "invoice_line_items" AS li SET "markup_bps" = CASE
 END
 FROM "furniture_items" AS f
 JOIN "projects" AS p ON p."id" = f."project_id"
-WHERE li."source_id" = f."id" AND li."kind" = 'furniture' AND f."client_price_cents" IS NOT NULL;--> statement-breakpoint
-ALTER TABLE "account_settings" DROP COLUMN "invoice_style";--> statement-breakpoint
-ALTER TABLE "invoices" DROP COLUMN "style";--> statement-breakpoint
-DROP TYPE "public"."invoice_style";
+WHERE li."source_id" = f."id" AND li."kind" = 'furniture' AND f."client_price_cents" IS NOT NULL;

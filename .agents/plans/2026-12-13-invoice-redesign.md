@@ -32,7 +32,8 @@ The three selectable styles (Gallery, Ledger, Atelier) go away: there is one inv
 
 ### Data
 
-- Drop the style concept: delete `lib/domain/invoice-styles.ts`, the `invoice_style` enum, `account_settings.invoice_style`, and `invoices.style`.
+- Drop the style concept from the app: delete `lib/domain/invoice-styles.ts` and every reader of the style.
+- **Expand, then contract.** The dev database is shared with `main` and other worktrees, which still read `invoices.style` and `account_settings.invoice_style`. So this branch's migration (0014) is additive only, and the schema keeps the two columns and the `invoice_style` enum, marked retired and excluded from `AccountSettings`, `Invoice`, and the services' public columns. **Follow-up once this merges:** remove them from `lib/db/schema.ts` and generate the drop migration.
 - Snapshot two things on each `invoice_line_items` row so the document never reads mutable source rows:
   - `date` (`date`, nullable): the charge's date for `hours`/`charge` lines.
   - `markup_bps` (`integer`, nullable): the piece's effective markup for `furniture` lines. Markup-priced pieces store the markup applied; fixed-price pieces store the markup that price implies over trade (`effectiveMarkupBps` in `lib/domain/pricing.ts`), or null when trade is 0.
