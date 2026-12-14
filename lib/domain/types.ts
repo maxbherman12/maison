@@ -23,16 +23,17 @@ export interface FurnitureItem extends FurnitureRecord {
 export type InvoiceLineItem = typeof invoiceLineItems.$inferSelect;
 
 /**
- * An account's settings as the settings form sees them: never the owner or
- * timestamps, nor `excludeTrade`, which has no UI yet (see `ProjectDetail`).
+ * An account's settings as the settings form sees them: never the owner,
+ * timestamps, the retired invoice style, nor `excludeTrade`, which has no UI
+ * yet (see `ProjectDetail`).
  */
 export type AccountSettings = Omit<
   typeof accountSettings.$inferSelect,
-  'ownerId' | 'updatedAt' | 'guideSeenAt' | 'excludeTrade'
+  'ownerId' | 'updatedAt' | 'guideSeenAt' | 'invoiceStyle' | 'excludeTrade'
 >;
 
-/** An invoice as the UI sees it: never the storage key or owner. */
-export type Invoice = Omit<typeof invoices.$inferSelect, 'pathname' | 'ownerId'>;
+/** An invoice as the UI sees it: never the storage key, owner, or retired style. */
+export type Invoice = Omit<typeof invoices.$inferSelect, 'pathname' | 'ownerId' | 'style'>;
 
 
 export interface ProjectListItem extends Project, ProjectBalance {}

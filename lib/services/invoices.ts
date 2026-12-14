@@ -23,6 +23,7 @@ import { buildBillableItems, totalCents } from '@/lib/domain/billing';
 import { addDays } from '@/lib/domain/dates';
 import type { PaidInvoice } from '@/lib/domain/earnings';
 import { isUuid } from '@/lib/domain/ids';
+import { billableLine } from '@/lib/domain/invoice-lines';
 import { invoicePdfFilename } from '@/lib/domain/invoices';
 import { PAINTS } from '@/lib/domain/paints';
 import { invoiceIssuer } from '@/lib/domain/settings';
@@ -40,8 +41,8 @@ import { qualified } from './sql';
 
 const FIRST_INVOICE_NUMBER = 1042;
 
-// The storage key and owner never leave the server.
-const { pathname: _pathname, ownerId: _ownerId, ...publicColumns } =
+// The storage key and owner never leave the server; the style is retired.
+const { pathname: _pathname, ownerId: _ownerId, style: _style, ...publicColumns } =
   getTableColumns(invoices);
 
 const lineItemCount = sql<number>`(
@@ -237,7 +238,6 @@ export class InvoiceService {
           clientName: project.client,
           projectName: project.name,
           address: project.address,
-          style: settings.invoiceStyle,
           fromName: issuer.name,
           fromDetails: issuer.details,
           paymentNote: settings.paymentNote,
@@ -246,6 +246,8 @@ export class InvoiceService {
           createdAt,
         });
 
+        // Exactly what prints, so the invoice page never reads the source rows.
+        const lines = items.map(billableLine);
         await tx.insert(invoiceLineItems).values(
           items.map((item, position) => ({
             invoiceId: id,
@@ -254,6 +256,8 @@ export class InvoiceService {
             title: item.title,
             amountCents: item.amountCents,
             costCents: item.kind === 'furniture' ? item.costCents : null,
+            date: lines[position].date,
+            markupBps: lines[position].markupBps,
             position,
           }))
         );
@@ -281,17 +285,15 @@ export class InvoiceService {
 
         const pdf = await renderInvoicePdf({
           number,
-          issuedAt: createdAt,
           clientName: project.client,
           projectName: project.name,
           address: project.address,
-          style: settings.invoiceStyle,
           from: issuer,
           paymentNote: settings.paymentNote,
-          accentColor: PAINTS[project.paint].color,
+          accentColor: PAINTS[project.paint].accent,
           totalCents: total,
           // Only what is printed: trade (costCents) never reaches the document.
-          lineItems: items.map(({ kind, title, amountCents }) => ({ kind, title, amountCents })),
+          lines,
         });
         await this.blobs.put(pathname, pdf, { contentType: 'application/pdf' });
         uploaded = true;

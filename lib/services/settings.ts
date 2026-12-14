@@ -3,7 +3,6 @@ import { eq, getTableColumns, isNull } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { user } from '@/lib/db/auth-schema';
 import { accountSettings } from '@/lib/db/schema';
-import type { InvoiceStyle } from '@/lib/domain/invoice-styles';
 import { DEFAULT_SETTINGS } from '@/lib/domain/settings';
 import type { AccountSettings } from '@/lib/domain/types';
 import type { SettingsInput } from '@/lib/validators/settings';
@@ -12,6 +11,7 @@ const {
   ownerId: _ownerId,
   updatedAt: _updatedAt,
   guideSeenAt: _guideSeenAt,
+  invoiceStyle: _invoiceStyle,
   // Not on the settings form yet, so the form can never overwrite it.
   excludeTrade: _excludeTrade,
   ...publicColumns
@@ -39,16 +39,6 @@ export class SettingsService {
         .values({ ownerId: this.ownerId, ...settings })
         .onConflictDoUpdate({ target: accountSettings.ownerId, set: settings });
     });
-  }
-
-  async setInvoiceStyle(invoiceStyle: InvoiceStyle): Promise<void> {
-    await db
-      .insert(accountSettings)
-      .values({ ownerId: this.ownerId, invoiceStyle })
-      .onConflictDoUpdate({
-        target: accountSettings.ownerId,
-        set: { invoiceStyle },
-      });
   }
 
   /** Whether this account's clients pay vendors directly, so furniture bills only the markup. */

@@ -13,6 +13,11 @@ const nextConfig = {
       },
     ];
   },
+  // Invoice PDFs embed Jost, read from disk when an invoice is generated
+  // (a Server Action on the new-invoice route).
+  outputFileTracingIncludes: {
+    '/projects/**': ['./lib/invoices/fonts/*.ttf'],
+  },
   experimental: {
     serverActions: {
       // Furniture photos arrive as resized JPEGs of at most 4 MB

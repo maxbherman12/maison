@@ -10,7 +10,6 @@ import {
   markInvoiceUnsent,
 } from '@/lib/actions/invoices';
 import { useAction } from '@/lib/actions/use-action';
-import { BILLABLE_KIND_LABELS } from '@/lib/domain/billing';
 import { formatDate } from '@/lib/domain/dates';
 import { buildInvoiceEmail, buildInvoiceReminder } from '@/lib/domain/invoice-email';
 import {
@@ -168,7 +167,6 @@ export function InvoiceDetailView({
                 ? { label: 'Paid', detail: formatDate(invoice.paidAt) }
                 : undefined
             }
-            style={invoice.style}
             from={{ name: invoice.fromName, details: invoice.fromDetails }}
             paymentNote={invoice.paymentNote}
             billTo={{
@@ -176,30 +174,9 @@ export function InvoiceDetailView({
               project: invoice.projectName,
               address: invoice.address,
             }}
-            side={
-              <>
-                Issued
-                <b className="block text-base font-medium text-foreground">
-                  {formatDate(invoice.createdAt)}
-                </b>
-              </>
-            }
+            lines={invoice.lineItems}
             totalCents={invoice.totalCents}
-          >
-            {invoice.lineItems.map((item) => (
-              <div key={item.id} className="flex items-center gap-3 py-1.5">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{item.title}</span>
-                  <span className="block text-label text-muted-foreground">
-                    {BILLABLE_KIND_LABELS[item.kind]}
-                  </span>
-                </span>
-                <span className="shrink-0 tabular-nums">
-                  {formatMoney(item.amountCents)}
-                </span>
-              </div>
-            ))}
-          </InvoiceDocument>
+          />
         </div>
         {canEmail && (
           <p className="mt-3 text-label text-muted-foreground">

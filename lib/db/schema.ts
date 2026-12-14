@@ -15,7 +15,6 @@ import {
 } from 'drizzle-orm/pg-core';
 import { BILLABLE_KINDS } from '../domain/billing';
 import { FURNITURE_STATUSES } from '../domain/furniture';
-import { INVOICE_STYLES } from '../domain/invoice-styles';
 import { PAINT_NAMES } from '../domain/paints';
 import { MAX_MARKUP_BPS } from '../domain/pricing';
 import { user } from './auth-schema';
@@ -26,10 +25,13 @@ const createdAt = () => timestamptz('created_at').notNull().defaultNow();
 export const furnitureStatus = pgEnum('furniture_status', FURNITURE_STATUSES);
 export const billableKind = pgEnum('billable_kind', BILLABLE_KINDS);
 export const paint = pgEnum('paint', PAINT_NAMES);
-export const invoiceStyle = pgEnum('invoice_style', INVOICE_STYLES);
+// Retired: there is one invoice design now. Kept until main no longer reads
+// these columns; dropping them is the follow-up in
+// .agents/plans/2026-12-13-invoice-redesign.md.
+export const invoiceStyle = pgEnum('invoice_style', ['gallery', 'ledger', 'atelier']);
 
 /**
- * Per-account preferences: business details, invoice look, and defaults. The
+ * Per-account preferences: business details, invoice terms, and defaults. The
  * row is optional; `SettingsService` falls back to `DEFAULT_SETTINGS`.
  */
 export const accountSettings = pgTable(
@@ -43,6 +45,7 @@ export const accountSettings = pgTable(
     businessEmail: text('business_email').notNull().default(''),
     businessPhone: text('business_phone').notNull().default(''),
     defaultHourlyRateCents: integer('default_hourly_rate_cents'),
+    // Retired, unused (see `invoiceStyle`).
     invoiceStyle: invoiceStyle('invoice_style').notNull().default('gallery'),
     paymentTermsDays: integer('payment_terms_days').notNull().default(14),
     paymentNote: text('payment_note').notNull().default(''),
@@ -121,8 +124,9 @@ export const invoices = pgTable(
     clientName: text('client_name').notNull(),
     projectName: text('project_name').notNull(),
     address: text('address').notNull(),
-    // The sender and look, snapshotted for the same reason.
+    // Retired, unused (see `invoiceStyle`).
     style: invoiceStyle('style').notNull().default('gallery'),
+    // The sender, snapshotted for the same reason.
     fromName: text('from_name').notNull().default(''),
     fromDetails: text('from_details').notNull().default(''),
     paymentNote: text('payment_note').notNull().default(''),
@@ -153,6 +157,10 @@ export const invoiceLineItems = pgTable(
     amountCents: integer('amount_cents').notNull(),
     // What the designer paid (trade) on furniture lines; null otherwise.
     costCents: integer('cost_cents'),
+    // As printed: the work's date on time and charge lines, and the trade fee
+    // (effective markup) on furniture lines. Null where it does not apply.
+    date: date('date', { mode: 'string' }),
+    markupBps: integer('markup_bps'),
     position: integer('position').notNull(),
   },
   (table) => [

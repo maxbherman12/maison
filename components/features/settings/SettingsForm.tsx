@@ -7,7 +7,6 @@ import { Check } from 'lucide-react';
 import { updateSettings } from '@/lib/actions/settings';
 import { useAction } from '@/lib/actions/use-action';
 import { centsToInput } from '@/lib/domain/money';
-import { invoiceIssuer } from '@/lib/domain/settings';
 import type { AccountSettings } from '@/lib/domain/types';
 import {
   SettingsSchema,
@@ -17,7 +16,6 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { TextAreaField, TextField } from '@/components/ui/form-field';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
-import { InvoiceStylePicker } from './InvoiceStylePicker';
 import { SETTINGS_TABS, type SettingsTab } from './tabs';
 
 
@@ -51,8 +49,7 @@ function toFormValues(name: string, settings: AccountSettings): SettingsFormValu
 
 /**
  * Profile (with business details) and invoice settings as one form split
- * across tabs. Every panel stays mounted, so one Save sends all of it. The
- * invoice style is the exception: it saves the moment it is chosen.
+ * across tabs. Every panel stays mounted, so one Save sends all of it.
  *
  * Viewport-first: the tabs stay put, only the active panel scrolls, and the
  * save bar appears at the bottom only while there is something to save.
@@ -75,22 +72,7 @@ export function SettingsForm({
   });
   const { register, watch, formState: { errors, isDirty } } = form;
 
-  const [name, companyName, businessAddress, businessEmail, businessPhone] = watch([
-    'name',
-    'companyName',
-    'businessAddress',
-    'businessEmail',
-    'businessPhone',
-  ]);
-  const issuer = invoiceIssuer(
-    {
-      companyName: companyName ?? '',
-      businessAddress: businessAddress ?? '',
-      businessEmail,
-      businessPhone: businessPhone ?? '',
-    },
-    name.trim() || profile.name
-  );
+  const name = watch('name');
 
   const showFirstError = (fieldErrors: FieldErrors<SettingsFormValues>) => {
     const first = SETTINGS_TABS.find(({ value }) =>
@@ -214,7 +196,6 @@ export function SettingsForm({
         </div>
 
         <div {...panel('invoices')}>
-          <InvoiceStylePicker value={settings.invoiceStyle} from={issuer} />
           <TextField
             label="Payment due after (days)"
             type="number"

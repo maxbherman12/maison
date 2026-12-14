@@ -1,4 +1,3 @@
-import { DEFAULT_INVOICE_STYLE } from './invoice-styles';
 import type { AccountSettings } from './types';
 
 /** What an account uses until it saves settings of its own. */
@@ -8,7 +7,6 @@ export const DEFAULT_SETTINGS: AccountSettings = {
   businessEmail: '',
   businessPhone: '',
   defaultHourlyRateCents: null,
-  invoiceStyle: DEFAULT_INVOICE_STYLE,
   paymentTermsDays: 14,
   paymentNote: '',
 };
