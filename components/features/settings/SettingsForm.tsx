@@ -14,7 +14,7 @@ import {
 } from '@/lib/validators/settings';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { TextAreaField, TextField } from '@/components/ui/form-field';
+import { CheckboxField, TextAreaField, TextField } from '@/components/ui/form-field';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { SETTINGS_TABS, type SettingsTab } from './tabs';
 
@@ -29,6 +29,10 @@ const FIELD_TABS: Record<keyof SettingsFormValues, SettingsTab> = {
   defaultHourlyRate: 'profile',
   paymentTermsDays: 'invoices',
   paymentNote: 'invoices',
+  overdueAlerts: 'alerts',
+  unbilledAlerts: 'alerts',
+  unbilledAfterDays: 'alerts',
+  emailDigest: 'alerts',
 };
 
 function toFormValues(name: string, settings: AccountSettings): SettingsFormValues {
@@ -44,6 +48,10 @@ function toFormValues(name: string, settings: AccountSettings): SettingsFormValu
         : centsToInput(settings.defaultHourlyRateCents),
     paymentTermsDays: String(settings.paymentTermsDays),
     paymentNote: settings.paymentNote,
+    overdueAlerts: settings.overdueAlerts,
+    unbilledAlerts: settings.unbilledAlerts,
+    unbilledAfterDays: String(settings.unbilledAfterDays),
+    emailDigest: settings.emailDigest,
   };
 }
 
@@ -59,7 +67,7 @@ export function SettingsForm({
   settings,
   initialTab,
 }: {
-  profile: { name: string; image: string | null };
+  profile: { name: string; email: string; image: string | null };
   settings: AccountSettings;
   initialTab: SettingsTab;
 }) {
@@ -71,6 +79,7 @@ export function SettingsForm({
     defaultValues: toFormValues(profile.name, settings),
   });
   const { register, watch, formState: { errors, isDirty } } = form;
+  const unbilledAlerts = watch('unbilledAlerts');
 
   const name = watch('name');
 
@@ -213,6 +222,38 @@ export function SettingsForm({
             hint="Printed at the foot of every new invoice."
             {...register('paymentNote')}
             error={errors.paymentNote}
+          />
+        </div>
+
+        <div {...panel('alerts')}>
+          <p className="text-label text-muted-foreground">
+            The bell at the top of the page lists what needs you.
+          </p>
+          <CheckboxField
+            label="Overdue invoices"
+            hint="Sent, unpaid, and past the payment due date."
+            {...register('overdueAlerts')}
+          />
+          <CheckboxField
+            label="Unbilled work"
+            hint="Work waiting a while since you last invoiced the project."
+            {...register('unbilledAlerts')}
+          />
+          {unbilledAlerts && (
+            <TextField
+              label="Remind me about unbilled work after (days)"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              step={1}
+              {...register('unbilledAfterDays')}
+              error={errors.unbilledAfterDays}
+            />
+          )}
+          <CheckboxField
+            label="Email me a daily summary"
+            hint={`Sent to ${profile.email} around 8am Eastern, only when something new comes up.`}
+            {...register('emailDigest')}
           />
         </div>
       </div>

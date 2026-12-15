@@ -5,6 +5,7 @@ import {
   date,
   index,
   integer,
+  primaryKey,
   numeric,
   pgEnum,
   pgTable,
@@ -16,7 +17,9 @@ import {
 import { BILLABLE_KINDS } from '../domain/billing';
 import { FURNITURE_STATUSES } from '../domain/furniture';
 import { PAINT_NAMES } from '../domain/paints';
+import { NOTIFICATION_CHANNELS } from '../domain/notifications';
 import { MAX_MARKUP_BPS } from '../domain/pricing';
+import { MAX_UNBILLED_AFTER_DAYS } from '../domain/settings';
 import { user } from './auth-schema';
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
@@ -29,6 +32,7 @@ export const paint = pgEnum('paint', PAINT_NAMES);
 // these columns; dropping them is the follow-up in
 // .agents/plans/2026-12-13-invoice-redesign.md.
 export const invoiceStyle = pgEnum('invoice_style', ['gallery', 'ledger', 'atelier']);
+export const notificationChannel = pgEnum('notification_channel', NOTIFICATION_CHANNELS);
 
 /**
  * Per-account preferences: business details, invoice terms, and defaults. The
@@ -49,6 +53,11 @@ export const accountSettings = pgTable(
     invoiceStyle: invoiceStyle('invoice_style').notNull().default('gallery'),
     paymentTermsDays: integer('payment_terms_days').notNull().default(14),
     paymentNote: text('payment_note').notNull().default(''),
+    // Which alerts the bell shows, and whether new ones are also emailed.
+    overdueAlerts: boolean('overdue_alerts').notNull().default(true),
+    unbilledAlerts: boolean('unbilled_alerts').notNull().default(true),
+    unbilledAfterDays: integer('unbilled_after_days').notNull().default(30),
+    emailDigest: boolean('email_digest').notNull().default(true),
     // When the designer first closed the "How Maison works" guide.
     guideSeenAt: timestamptz('guide_seen_at'),
     // True when this designer's clients pay vendors directly, so furniture bills
@@ -63,6 +72,10 @@ export const accountSettings = pgTable(
     check(
       'account_settings_payment_terms_valid',
       sql`${table.paymentTermsDays} between 0 and 365`
+    ),
+    check(
+      'account_settings_unbilled_after_days_valid',
+      sql`${table.unbilledAfterDays} between 1 and ${sql.raw(String(MAX_UNBILLED_AFTER_DAYS))}`
     ),
     check(
       'account_settings_hourly_rate_positive',
@@ -258,4 +271,34 @@ export const furnitureItems = pgTable(
       sql`${table.invoiceId} is null or ${table.excludeTrade} is not null`
     ),
   ]
+);
+
+/**
+ * Alerts the designer dismissed. The key encodes the state that raised the
+ * alert, so a dismissal stops matching once that state changes.
+ */
+export const notificationDismissals = pgTable(
+  'notification_dismissals',
+  {
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    key: text('key').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [primaryKey({ columns: [table.ownerId, table.key] })]
+);
+
+/** Alerts already delivered outside the app, once per channel. */
+export const notificationDeliveries = pgTable(
+  'notification_deliveries',
+  {
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    key: text('key').notNull(),
+    channel: notificationChannel('channel').notNull(),
+    deliveredAt: timestamptz('delivered_at').notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.ownerId, table.key, table.channel] })]
 );

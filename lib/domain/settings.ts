@@ -9,9 +9,14 @@ export const DEFAULT_SETTINGS: AccountSettings = {
   defaultHourlyRateCents: null,
   paymentTermsDays: 14,
   paymentNote: '',
+  overdueAlerts: true,
+  unbilledAlerts: true,
+  unbilledAfterDays: 30,
+  emailDigest: true,
 };
 
 export const MAX_PAYMENT_TERMS_DAYS = 365;
+export const MAX_UNBILLED_AFTER_DAYS = 365;
 
 /** The sender as printed on an invoice. */
 export interface InvoiceIssuer {
