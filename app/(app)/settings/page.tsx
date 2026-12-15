@@ -29,7 +29,7 @@ export default async function SettingsPage({
         </h1>
       </header>
       <SettingsForm
-        profile={{ name: user.name, image: user.image ?? null }}
+        profile={{ name: user.name, email: user.email, image: user.image ?? null }}
         settings={await settings.get()}
         initialTab={parseSettingsTab(tab)}
       />

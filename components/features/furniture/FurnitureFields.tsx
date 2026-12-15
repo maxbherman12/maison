@@ -20,7 +20,7 @@ import {
   type FurnitureStatus,
 } from '@/lib/domain/furniture';
 import type { FurnitureFormValues } from '@/lib/validators/furniture';
-import { TextAreaField, TextField } from '@/components/ui/form-field';
+import { CheckboxField, TextAreaField, TextField } from '@/components/ui/form-field';
 
 /** All four stages at once, so choosing one is a single tap. */
 export function FurnitureStatusField() {
@@ -187,19 +187,11 @@ export function FurniturePriceFields({
           error={errors.clientPrice}
         />
       </div>
-      <label className="flex min-h-11 cursor-pointer items-center gap-3">
-        <input
-          type="checkbox"
-          className="size-4 shrink-0 rounded-none accent-paint-accent"
-          {...register('excludeTrade')}
-        />
-        <span>
-          Exclude trade price
-          <span className="block text-label text-muted-foreground">
-            Check if the client paid the vendor
-          </span>
-        </span>
-      </label>
+      <CheckboxField
+        label="Exclude trade price"
+        hint="Check if the client paid the vendor"
+        {...register('excludeTrade')}
+      />
       <div className="flex flex-wrap items-center gap-x-3 text-label text-muted-foreground tabular-nums">
         <p aria-live="polite">
           {piece.excludeTrade

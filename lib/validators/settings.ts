@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { INVOICE_STYLES } from '@/lib/domain/invoice-styles';
-import { MAX_PAYMENT_TERMS_DAYS } from '@/lib/domain/settings';
+import { MAX_PAYMENT_TERMS_DAYS, MAX_UNBILLED_AFTER_DAYS } from '@/lib/domain/settings';
 import {
   OptionalEmailField,
   optionalPositiveMoneyField,
@@ -24,6 +24,16 @@ const PaymentTermsField = z
   }, `Enter a whole number of days from 0 to ${MAX_PAYMENT_TERMS_DAYS}`)
   .transform(Number);
 
+const UnbilledAfterDaysField = z
+  .string()
+  .trim()
+  .refine((value) => {
+    if (!/^\d+$/.test(value)) return false;
+    const days = Number(value);
+    return days >= 1 && days <= MAX_UNBILLED_AFTER_DAYS;
+  }, `Enter a whole number of days from 1 to ${MAX_UNBILLED_AFTER_DAYS}`)
+  .transform(Number);
+
 /** The settings form. The invoice style saves on its own, outside the form. */
 export const SettingsSchema = z
   .object({
@@ -41,6 +51,10 @@ export const SettingsSchema = z
     paymentNote: optionalText.pipe(
       z.string().max(MAX_NOTE, `Keep the note under ${MAX_NOTE} characters`)
     ),
+    overdueAlerts: z.boolean(),
+    unbilledAlerts: z.boolean(),
+    unbilledAfterDays: UnbilledAfterDaysField,
+    emailDigest: z.boolean(),
   })
   .transform(({ name, defaultHourlyRate, ...settings }) => ({
     name,

@@ -25,11 +25,13 @@ All feature work happens in a treehouse worktree.
 ## Architecture (layered)
 
 ```
-app/                 → Next.js App Router. Server Components read through services. Only auth and the invoice PDF remain in app/api.
+app/                 → Next.js App Router. Server Components read through services. Only auth, the invoice PDF, and the schedule handler live in app/api.
 lib/actions/         → 'use server' mutations: session → validate → service → revalidate → ActionResult
 lib/services/        → owner-bound business logic and Drizzle queries
 lib/invoices/pdf.ts  → invoice PDF rendering
 lib/storage/         → blob storage port + local/Vercel drivers
+lib/mail/            → outgoing mail port + Mailgun/SMTP/local drivers (mail to the designer only)
+lib/notifications/   → scheduled jobs over notifications (the daily digest)
 lib/domain/          → pure, client-safe logic: money, dates, billing, furniture statuses, invoice status, types
 lib/validators/      → Zod schemas, one per form, shared by client and server
 lib/db/              → Drizzle schema + Postgres client
@@ -120,7 +122,7 @@ No test, lint, or format scripts exist.
 - `/projects/[id]` — project overview, rendered by `[id]/layout.tsx` so it stays mounted behind flows. Its `page.tsx` is intentionally empty.
 - Flows, each rendered in `FlowPanel`: `/projects/new`, `/projects/[id]/edit`, `/projects/[id]/log`, labelled **Add** (`?type=hours|furniture|charge` skips the type question; `parseLogType` in `log/log-types.ts`), `/projects/[id]/items/[itemId]`, `/projects/[id]/invoices/new`, `/projects/[id]/invoices/[invoiceId]`
 - `/earnings` — money received by month and by project, plus what is awaiting payment and overdue today (summed from `projects.list()`). A month with nothing received draws a baseline, never a bar.
-- `/settings` — Profile (name and business details) / Invoices tabs in one form (`?tab=` picks the first tab). The invoice style picker saves instantly; everything else saves with the form.
+- `/settings` — Profile (name and business details) / Invoices / Alerts tabs in one form (`?tab=` picks the first tab). The invoice style picker saves instantly; everything else saves with the form.
 - `/admin` — admin-only account list with impersonation
 - Routes under `/projects/[id]` load through `load-project.ts`, which renders not-found for a bad or unowned id.
 
@@ -139,7 +141,7 @@ No test, lint, or format scripts exist.
 - `buildBillableItems` in `lib/domain/billing.ts` derives pending items for the project lists, the composer, and generated invoices, so they always agree.
 - `outstanding` is a SQL aggregate of uninvoiced items. Nothing stores it. `awaiting` (invoiced, unpaid) and `overdue` (sent, unpaid, past `due_at`) are SQL aggregates on `projects.list()` with a browser twin, `invoiceBalance` in `lib/domain/standing.ts`; keep them in step.
 - `projectStanding` (`lib/domain/standing.ts`) is the one rule for what a project's money says: ready to invoice, else awaiting payment (with any overdue), else "All paid". The project list and the project header both use it. Never show "$0" as a headline.
-- There is no email sending. Creating an invoice makes the PDF; the designer sends it and marks it sent. **Email invoice** (`useInvoiceHandoff`) hands a draft from `lib/domain/invoice-email.ts` to the designer's own apps: the share sheet with the PDF attached wherever the browser can share files (phones, desktop Chrome/Safari), with the client's email copied to the clipboard because a share cannot set a recipient; otherwise a `mailto:` draft plus a PDF download. The email is the project's current `client_email` (not snapshotted), shown under the invoice with a link to `/projects/[id]/edit?invoice=<id>`, which returns to the invoice after saving. Email invoice stays disabled until the hook knows which path it will take. Afterwards it offers Mark sent; it never marks sent by itself.
+- The app never emails clients. Creating an invoice makes the PDF; the designer sends it and marks it sent. **Email invoice** (`useInvoiceHandoff`) hands a draft from `lib/domain/invoice-email.ts` to the designer's own apps: the share sheet with the PDF attached wherever the browser can share files (phones, desktop Chrome/Safari), with the client's email copied to the clipboard because a share cannot set a recipient; otherwise a `mailto:` draft plus a PDF download. The email is the project's current `client_email` (not snapshotted), shown under the invoice with a link to `/projects/[id]/edit?invoice=<id>`, which returns to the invoice after saving. Email invoice stays disabled until the hook knows which path it will take. Afterwards it offers Mark sent; it never marks sent by itself.
 - Furniture bills its **client price**, resolved by `furniturePricing` in `lib/domain/pricing.ts`: a fixed `furniture_items.client_price_cents` wins; otherwise trade plus the piece's `markup_bps`; otherwise trade plus the project's `markup_bps` (`not null default 0`). The piece form pre-fills both markup and client price; `customMarkup`/`customPrice` record whether the designer changed them, and unchanged values save as null so they keep following the project. Markup is rounded half up to the cent once per piece; the `outstanding` SQL in `lib/services/projects.ts` uses the identical integer expression, so keep the two in step.
 - When the client paid the vendor directly, `furniture_items.exclude_trade` is true ("Exclude trade price" checked; off by default) and the piece bills only `max(client price − trade, 0)`. Its cost is 0, so the whole fee counts as product profit.
 - Generating an invoice freezes each piece's client price into `client_price_cents`. The billed amount is always derived from that price, trade, and `exclude_trade`, and all three are locked once invoiced. It also snapshots the designer's cost (trade, or 0 when the client paid) into `invoice_line_items.cost_cents`, which is what Earnings uses for product profit. Trade and margin never reach the PDF.
@@ -148,6 +150,18 @@ No test, lint, or format scripts exist.
 - Invoice numbers are integers per account, displayed with `formatInvoiceNumber`.
 - Invoice status is derived from `sent_at`, `due_at`, and `paid_at`. `due_at` is `sent_at` plus the account's `payment_terms_days`. Both steps are reversible from the invoice: `markUnsent` clears `sent_at` and `due_at` (unpaid only); `markUnpaid` clears `paid_at` and fills a missing `due_at` from `sent_at`. Display status with `INVOICE_STATUS_LABELS` (`Issued` reads "Not sent").
 - Each invoice snapshots its look and sender (`style`, `from_name`, `from_details`, `payment_note`) at generation, so settings changes only affect new invoices. Invoice styles are token sets in `lib/domain/invoice-styles.ts`, read by `InvoiceDocument`, the settings preview, and the PDF; add a style by adding an entry there.
+
+## Notifications
+
+- Alerts are derived on read, never stored: `buildNotifications` in `lib/domain/notifications.ts` (pure) over facts from `NotificationService` (`lib/services/notifications.ts`). Two rules:
+  - **Overdue invoice**: sent, unpaid, `due_at` passed. Includes archived projects. Links to the invoice.
+  - **Unbilled work**: an active project with `outstanding > 0`, where the later of its oldest pending item's `created_at` and its last invoice's `created_at` is at least `unbilled_after_days` old. Links to `/projects/[id]/invoices/new`.
+- Each alert's `key` encodes the state that raised it: `invoice-overdue:<invoiceId>:<dueAt ISO>` and `unbilled:<projectId>:<lastInvoiceId|never>`. Paying or invoicing removes the alert because the facts change; re-sending or invoicing again makes a new key. `isNotificationKey` validates them.
+- `notification_dismissals (owner_id, key)` hides an alert until its key changes. `notification_deliveries (owner_id, key, channel)` records what was delivered outside the app; add a `notification_channel` value for a new channel (web push) and reuse it.
+- Settings (`account_settings`): `overdue_alerts`, `unbilled_alerts`, `unbilled_after_days` (1–365, default 30), `email_digest`, on the **Alerts** tab.
+- UI: `app/(app)/layout.tsx` loads `notifications.list()` into `NotificationsProvider`; `NotificationBell` sits in `AppHeader` and opens `NotificationList` in a `Sheet`. Dismiss is optimistic. On phones the bell shows wherever the header does (not on `/projects/*`).
+- **Daily digest**: the static Vercel Schedule `notification-digest` in `vercel.json` (08:00 `America/New_York`, Hobby jitter 15 min) runs the private function `app/api/schedules/notification-digest/route.ts` (`handleSchedule`). `sendDigests` (`lib/notifications/digest.ts`) uses `forEachAccount` from `lib/services/index.ts`, the only session-less entry point, over `listAdmittedAccounts()` (allowlisted, not banned). For each account with `email_digest` on, it claims undelivered keys, emails only those to the login email, and releases the claim if sending fails. No new alerts means no email. Keep the schedule's name stable.
+- Test the digest locally with `MAIL_DRIVER=local`: `vercel dev` then `vercel schedules invoke notification-digest --local` (Vercel CLI 65+), or POST to the route with the schedule CloudEvent headers.
 
 ## Guide
 
@@ -180,6 +194,7 @@ No test, lint, or format scripts exist.
 ## Environment
 
 - `.env.local` requires `DATABASE_URL`. Set `BLOB_DRIVER=local` for filesystem-backed invoice PDFs (stored in `.data/blobs/`). In production leave it unset (or set `vercel`); Vercel Blob needs `BLOB_READ_WRITE_TOKEN` or OIDC and private blob access. Do not commit real tokens.
+- Mail: `MAIL_DRIVER=local` writes `.eml` files to `.data/mail/` (override with `LOCAL_MAIL_DIR`). In production leave it unset (or `mailgun`) and set `MAILGUN_API_KEY` and `MAILGUN_DOMAIN`. Today that is Mailgun's free sandbox domain, which only delivers to its authorized recipients, so add each designer's login email there. Mail comes from `Maison <maison@<domain>>` unless `MAIL_FROM` says otherwise; EU accounts set `MAILGUN_API_URL=https://api.eu.mailgun.net`. `MAIL_DRIVER=smtp` sends through any SMTP server instead (`SMTP_HOST`, `SMTP_PORT` (465 uses TLS), `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`). Missing values fail on the first send, not at startup.
 - Development-only auth bypass: set `IMPERSONATE_USER=<user uuid>` in `.env.local` and restart `pnpm dev` to act as that account without Google OAuth. Find UUIDs with `select id, email from users;`. The variable is ignored in production; remove it (and restart) to return to Google sign-in. While active, the admin page is read-only and sign-out has no effect.
 - Auth also requires `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `ALLOWED_EMAILS`. After the first sign-in, set `users.role = 'admin'` in Postgres. Set `BETTER_AUTH_URL` to the production origin; leave it unset on Preview so Better Auth infers the host.
 - `.gitignore` excludes `node_modules`, `.next/`, `.vercel/`, `.data/`, `.env*.local`, `tsconfig.tsbuildinfo`.

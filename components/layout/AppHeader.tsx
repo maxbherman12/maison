@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { AccountMenu } from '@/components/features/auth/AccountMenu';
+import { NotificationBell } from '@/components/features/notifications/NotificationBell';
 import { cn } from '@/lib/utils';
 import { HeaderNav, useHidesPhoneChrome } from './AppNav';
 
-/** The wordmark, main pages, and account menu. Only `AppShell` renders this. */
+/** The wordmark, main pages, alerts, and account menu. Only `AppShell` renders this. */
 export function AppHeader() {
   const hiddenOnPhone = useHidesPhoneChrome();
 
@@ -23,7 +24,10 @@ export function AppHeader() {
           </Link>
           <HeaderNav />
         </div>
-        <AccountMenu />
+        <div className="flex items-center">
+          <NotificationBell />
+          <AccountMenu />
+        </div>
       </div>
     </header>
   );

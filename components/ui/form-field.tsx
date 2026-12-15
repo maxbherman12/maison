@@ -72,6 +72,27 @@ export function TextAreaField({
   );
 }
 
+interface CheckboxFieldProps
+  extends Omit<ComponentPropsWithRef<'input'>, 'type'>,
+    Omit<FieldMeta, 'error'> {}
+
+/** A square checkbox in the paint's accent, with its label and an optional hint beside it. */
+export function CheckboxField({ label, hint, className, ...props }: CheckboxFieldProps) {
+  return (
+    <label className={cn('flex min-h-11 cursor-pointer items-center gap-3', className)}>
+      <input
+        {...props}
+        type="checkbox"
+        className="size-4 shrink-0 rounded-none accent-paint-accent"
+      />
+      <span>
+        {label}
+        {hint && <span className="block text-label text-muted-foreground">{hint}</span>}
+      </span>
+    </label>
+  );
+}
+
 function FieldMessage({
   error,
   hint,

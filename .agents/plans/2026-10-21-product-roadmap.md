@@ -668,7 +668,7 @@ Document these definitions in the chart’s tooltip/help text so “billed” is
 
 ## 9. Phase 6 — Invoice cadence and overdue reminders
 
-**Status:** Not started. Waits on Phase 3, because “mark sent/paid” lives in invoice detail.
+**Status:** Superseded by [2026-11-29-notifications.md](2026-11-29-notifications.md) (issue #12), which fits the current architecture: Server Actions, owner-scoped services, and thresholds in settings.
 
 ### Problem
 
