@@ -1,13 +1,22 @@
 import 'server-only';
-import { and, asc, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
+import { randomBytes } from 'node:crypto';
+import { and, asc, desc, eq, getTableColumns, isNotNull, isNull, max, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
-import { charges, furnitureItems, invoices, projects } from '@/lib/db/schema';
+import { accountSettings, charges, furnitureItems, invoices, projects } from '@/lib/db/schema';
 import { isUuid } from '@/lib/domain/ids';
 import type { ProjectDetail, ProjectListItem } from '@/lib/domain/types';
 import { AppError } from '@/lib/errors';
 import type { ProjectInput } from '@/lib/validators/projects';
-import { awaitingCents, outstandingCents, overdueCents } from './balances';
+import { accountExcludesTrade, awaitingCents, outstandingCents, overdueCents } from './balances';
 import { ARCHIVED_MESSAGE } from './scope';
+
+/** Every furniture column the browser may see: not the photo's blob key. */
+const { photoPathname, ...furnitureColumns } = getTableColumns(furnitureItems);
+/** A short fingerprint of the photo's key, so a new photo gets a new URL. */
+const photoVersion = sql<string | null>`left(md5(${photoPathname}), 8)`;
+
+/** How many recent time-entry titles the log flow offers as suggestions. */
+const RECENT_TASK_LIMIT = 5;
 
 export class ProjectService {
   constructor(private readonly ownerId: string) {}
@@ -29,22 +38,35 @@ export class ProjectService {
     if (!isUuid(id)) return null;
 
     const [project] = await db
-      .select()
+      .select({ ...getTableColumns(projects), excludeTrade: accountExcludesTrade })
       .from(projects)
       .where(this.isOwned(id))
       .limit(1);
     if (!project) return null;
 
-    const [projectCharges, furniture] = await Promise.all([
+    const [projectCharges, furniture, recentTasks] = await Promise.all([
       db.select().from(charges).where(eq(charges.projectId, id)),
       db
-        .select()
+        .select({ ...furnitureColumns, photoVersion })
         .from(furnitureItems)
         .where(eq(furnitureItems.projectId, id))
         .orderBy(asc(furnitureItems.createdAt)),
+      // Billed time too, so a task logged every week stays suggested.
+      db
+        .select({ title: charges.title })
+        .from(charges)
+        .where(and(eq(charges.projectId, id), isNotNull(charges.hours)))
+        .groupBy(charges.title)
+        .orderBy(desc(max(charges.createdAt)))
+        .limit(RECENT_TASK_LIMIT),
     ]);
 
-    return { ...project, charges: projectCharges, furniture };
+    return {
+      ...project,
+      charges: projectCharges,
+      furniture,
+      recentTaskTitles: recentTasks.map((task) => task.title),
+    };
   }
 
   async create(input: ProjectInput): Promise<{ id: string }> {
@@ -80,6 +102,32 @@ export class ProjectService {
       .where(this.isOwned(id))
       .returning({ id: projects.id });
 
+    if (updated.length === 0) throw new AppError('Project not found', 404);
+  }
+
+  /**
+   * Turns the client's read-only page on with a fresh link, or replaces the
+   * link (the old one stops working). Allowed on archived projects too: the
+   * page shows nothing that can change.
+   */
+  async shareLink(id: string): Promise<{ token: string }> {
+    const token = randomBytes(32).toString('base64url');
+    const updated = await db
+      .update(projects)
+      .set({ shareToken: token })
+      .where(this.isOwned(id))
+      .returning({ id: projects.id });
+    if (updated.length === 0) throw new AppError('Project not found', 404);
+    return { token };
+  }
+
+  /** Turns the client page off; its link stops working at once. */
+  async stopSharing(id: string): Promise<void> {
+    const updated = await db
+      .update(projects)
+      .set({ shareToken: null })
+      .where(this.isOwned(id))
+      .returning({ id: projects.id });
     if (updated.length === 0) throw new AppError('Project not found', 404);
   }
 

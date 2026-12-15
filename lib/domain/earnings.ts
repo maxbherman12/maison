@@ -18,6 +18,8 @@ export interface EarningsByClient {
   client: string;
   paint: Paint;
   totalCents: number;
+  feesCents: number;
+  productProfitCents: number;
 }
 
 export interface EarningsMonth {
@@ -38,6 +40,49 @@ function monthKey(date: Date): string {
   return date.toISOString().slice(0, 7);
 }
 
+/** How far back Earnings looks. */
+export const EARNINGS_RANGES = {
+  '6m': 'Last 6 months',
+  '12m': 'Last 12 months',
+  ytd: 'This year',
+} as const;
+
+export type EarningsRange = keyof typeof EARNINGS_RANGES;
+
+export function parseEarningsRange(value: unknown): EarningsRange {
+  return typeof value === 'string' && value in EARNINGS_RANGES
+    ? (value as EarningsRange)
+    : '6m';
+}
+
+/** The number of months a range covers, ending with the current month. */
+export function rangeMonthCount(range: EarningsRange, now: Date): number {
+  switch (range) {
+    case '6m':
+      return 6;
+    case '12m':
+      return 12;
+    case 'ytd':
+      return now.getUTCMonth() + 1;
+  }
+}
+
+/** The months to sum and the best one, for the insights under the chart. */
+export function earningsInsights(months: readonly EarningsMonth[]): {
+  best: EarningsMonth | null;
+  averageCents: number;
+} {
+  const best = months.reduce<EarningsMonth | null>(
+    (top, month) => (month.totalCents > (top?.totalCents ?? 0) ? month : top),
+    null
+  );
+  const averageCents =
+    months.length === 0
+      ? 0
+      : Math.round(sumCents(months, (month) => month.totalCents) / months.length);
+  return { best, averageCents };
+}
+
 /** The first moment of the month `count - 1` months before `now`, in UTC. */
 export function earningsWindowStart(now: Date, count: number): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - count + 1, 1));
@@ -51,13 +96,18 @@ export function totalByClient(
 
   for (const row of rows) {
     const existing = clients.get(row.projectId);
-    if (existing) existing.totalCents += row.totalCents;
-    else
+    if (existing) {
+      existing.totalCents += row.totalCents;
+      existing.feesCents += row.feesCents;
+      existing.productProfitCents += row.productProfitCents;
+    } else
       clients.set(row.projectId, {
         projectId: row.projectId,
         client: row.client,
         paint: row.paint,
         totalCents: row.totalCents,
+        feesCents: row.feesCents,
+        productProfitCents: row.productProfitCents,
       });
   }
 

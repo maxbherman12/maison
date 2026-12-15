@@ -2,44 +2,25 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Check } from 'lucide-react';
 import { generateInvoice } from '@/lib/actions/invoices';
 import { useAction } from '@/lib/actions/use-action';
-import {
-  buildBillableItems,
-  totalCents,
-  type BillableItem,
-} from '@/lib/domain/billing';
-import { formatDate } from '@/lib/domain/dates';
+import { buildBillableItems, totalCents } from '@/lib/domain/billing';
+import { billableLine } from '@/lib/domain/invoice-lines';
 import { formatMoney } from '@/lib/domain/money';
 import type { InvoiceIssuer } from '@/lib/domain/settings';
 import type { AccountSettings, ProjectDetail } from '@/lib/domain/types';
-import { cn } from '@/lib/utils';
 import { Confirmation } from '@/components/layout/Confirmation';
 import { FlowBack, FlowBody, FlowFooter } from '@/components/layout/FlowPanel';
 import { Alert } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { InvoiceDocument } from './InvoiceDocument';
-
-function itemDetail(item: BillableItem): string {
-  switch (item.kind) {
-    case 'hours':
-      return `${formatDate(item.date)} · ${item.hours} hours`;
-    case 'charge':
-      return formatDate(item.date);
-    case 'furniture':
-      return [item.vendor, 'trade price'].filter(Boolean).join(' · ');
-  }
-}
+import { InvoiceDocument, PAPER } from './InvoiceDocument';
 
 export function InvoiceComposer({
   project,
-  issueDate,
   settings,
   issuer,
 }: {
   project: ProjectDetail;
-  issueDate: Date;
   /** The account's current invoice preferences, used for the draft. */
   settings: AccountSettings;
   issuer: InvoiceIssuer;
@@ -52,6 +33,7 @@ export function InvoiceComposer({
   const items = buildBillableItems(project);
   const included = items.filter((item) => !excludedIds.has(item.id));
   const total = totalCents(included);
+  const allIncluded = excludedIds.size === 0;
 
   const toggle = (id: string) =>
     setExcludedIds((current) => {
@@ -63,7 +45,12 @@ export function InvoiceComposer({
   if (created) {
     return (
       <Confirmation
-        headline={<h2 className="font-serif text-heading font-normal">Invoice created</h2>}
+        headline={
+          <>
+            <CreatedSheet totalCents={created.totalCents} />
+            <h2 className="font-serif text-heading font-normal">Invoice created</h2>
+          </>
+        }
         detail={`${formatMoney(created.totalCents)} for ${project.client}. Download the PDF to send it, then mark it as sent.`}
         footer={
           <>
@@ -105,78 +92,38 @@ export function InvoiceComposer({
   return (
     <>
       <FlowBody>
-        <div>
+        <div className="flex items-center justify-between gap-3">
           <FlowBack href={closeHref} />
+          <p className="text-label text-muted-foreground">
+            {included.length} of {items.length} included{' '}
+            <button
+              type="button"
+              onClick={() =>
+                setExcludedIds(allIncluded ? new Set(items.map((item) => item.id)) : new Set())
+              }
+              className="ml-1.5 inline-flex min-h-11 items-center text-foreground underline underline-offset-3"
+            >
+              {allIncluded ? 'Select none' : 'Select all'}
+            </button>
+          </p>
         </div>
-        <InvoiceDocument
-          label="Draft"
-          style={settings.invoiceStyle}
-          from={issuer}
-          paymentNote={settings.paymentNote}
-          billTo={{
-            client: project.client,
-            project: project.name,
-            address: project.address,
-          }}
-          side={
-            <>
-              Issued
-              <b className="block text-base font-medium text-foreground">
-                {formatDate(issueDate)}
-              </b>
-            </>
-          }
-          totalCents={total}
-        >
-          {items.map((item) => {
-            const isIncluded = !excludedIds.has(item.id);
-
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={isIncluded}
-                onClick={() => toggle(item.id)}
-                className={cn(
-                  'flex w-full items-center gap-3 py-1.5 text-left transition-opacity',
-                  !isIncluded && 'opacity-40'
-                )}
-              >
-                <span
-                  className={cn(
-                    'grid size-5 shrink-0 place-items-center',
-                    isIncluded
-                      ? 'bg-paint-accent text-white'
-                      : 'border border-foreground'
-                  )}
-                >
-                  {isIncluded && <Check className="size-3" strokeWidth={3} aria-hidden="true" />}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span
-                    className={cn(
-                      'block truncate font-medium',
-                      !isIncluded && 'line-through'
-                    )}
-                  >
-                    {item.title}
-                  </span>
-                  <span className="block truncate text-label text-muted-foreground">
-                    {itemDetail(item)}
-                  </span>
-                </span>
-                <span className="shrink-0 tabular-nums">
-                  {formatMoney(item.amountCents)}
-                </span>
-              </button>
-            );
-          })}
-        </InvoiceDocument>
+        <div className={PAPER}>
+          <InvoiceDocument
+            label="Draft invoice"
+            from={issuer}
+            paymentNote={settings.paymentNote}
+            billTo={{
+              client: project.client,
+              project: project.name,
+              address: project.address,
+            }}
+            lines={items.map(billableLine)}
+            totalCents={total}
+            toggle={{ excluded: excludedIds, onToggle: toggle }}
+          />
+        </div>
         <p className="pt-2.5 text-center text-label text-muted-foreground">
-          Tap a line to leave it off this invoice.{' '}
-          <Link href="/settings?tab=invoices" className="underline underline-offset-2">
-            Change style
-          </Link>
+          Tap a line to leave it off this invoice.
         </p>
         {error && <Alert className="mt-3">{error}</Alert>}
       </FlowBody>
@@ -197,9 +144,31 @@ export function InvoiceComposer({
             )
           }
         >
-          {pending ? 'Creating…' : 'Create invoice'}
+          {pending
+            ? 'Creating…'
+            : included.length > 0
+              ? `Create invoice · ${formatMoney(total)}`
+              : 'Create invoice'}
         </Button>
       </FlowFooter>
     </>
+  );
+}
+
+/** A small sheet that slides up onto the paint, carrying the new total. */
+function CreatedSheet({ totalCents }: { totalCents: number }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="mb-3 grid w-32 gap-1.5 bg-background p-3 text-foreground motion-safe:animate-rise"
+    >
+      <i className="h-1 bg-paint-accent" />
+      <i className="mt-2 h-1 w-3/4 bg-foreground/15" />
+      <i className="h-1 w-1/2 bg-foreground/15" />
+      <i className="h-1 w-2/3 bg-foreground/15" />
+      <span className="mt-2 text-right font-serif text-sm tabular-nums">
+        {formatMoney(totalCents)}
+      </span>
+    </div>
   );
 }

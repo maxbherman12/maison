@@ -1,15 +1,16 @@
 'use client';
 
-import type { FormEventHandler, ReactNode } from 'react';
+import { useState, type FormEventHandler, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FormProvider, useForm } from 'react-hook-form';
 import { addFlatCharge } from '@/lib/actions/charges';
-import { addFurniture } from '@/lib/actions/furniture';
+import { addFurniture, setFurniturePhoto } from '@/lib/actions/furniture';
 import { useAction } from '@/lib/actions/use-action';
 import { todayLocal } from '@/lib/domain/dates';
 import { dollarsToCents } from '@/lib/domain/money';
 import { furniturePricing, markupToInput, pricingLabel } from '@/lib/domain/pricing';
-import type { Project } from '@/lib/domain/types';
+import { projectRooms } from '@/lib/domain/furniture';
+import type { Project, ProjectDetail } from '@/lib/domain/types';
 import {
   FlatChargeSchema,
   type FlatChargeFormValues,
@@ -26,6 +27,7 @@ import {
   ChargeTitleDateFields,
 } from '@/components/features/billing/ChargeFields';
 import {
+  FurnitureDeliveryFields,
   FurnitureExtraFields,
   FurniturePieceFields,
   FurniturePriceFields,
@@ -33,6 +35,7 @@ import {
   FurnitureStatusField,
   typedPiece,
 } from '@/components/features/furniture/FurnitureFields';
+import { DraftPhotoField, photoForm } from '@/components/features/furniture/FurniturePhoto';
 import type { SavedEntry } from './ProjectLog';
 
 interface LogFormProps {
@@ -77,23 +80,32 @@ export function LogFormFrame({
   );
 }
 
+/** What a furniture stage draws with: the project, and the photo picked so far. */
+interface StageContext {
+  project: ProjectDetail;
+  photo: Blob | null;
+  setPhoto: (photo: Blob | null) => void;
+}
+
 const FURNITURE_STAGES = {
   piece: {
     question: 'What did you buy?',
     fields: ['name', 'vendor', 'trade', 'markup', 'clientPrice'],
-    body: (project: Project) => (
+    body: ({ project }: StageContext) => (
       <>
         <FurniturePieceFields />
-        <FurniturePriceFields projectMarkupBps={project.markupBps} />
+        <FurniturePriceFields project={project} />
       </>
     ),
   },
   details: {
     question: 'Any last details?',
-    fields: ['status', 'retail', 'link', 'tags', 'notes'],
-    body: () => (
+    fields: ['status', 'room', 'expectedOn', 'retail', 'link', 'tags', 'notes'],
+    body: ({ project, photo, setPhoto }: StageContext) => (
       <>
+        <DraftPhotoField photo={photo} onChange={setPhoto} />
         <FurnitureStatusField />
+        <FurnitureDeliveryFields rooms={projectRooms(project.furniture)} />
         <FurnitureRetailField />
         <FurnitureExtraFields />
       </>
@@ -104,7 +116,7 @@ const FURNITURE_STAGES = {
   {
     question: string;
     fields: (keyof FurnitureFormValues)[];
-    body: (project: Project) => ReactNode;
+    body: (context: StageContext) => ReactNode;
   }
 >;
 
@@ -116,8 +128,14 @@ export function LogFurnitureForm({
   onSaved,
   stage,
   onNext,
-}: LogFormProps & { stage: FurnitureStage; onNext: () => void }) {
+}: LogFormProps & {
+  project: ProjectDetail;
+  stage: FurnitureStage;
+  onNext: () => void;
+}) {
   const { run, pending, error } = useAction();
+  // Uploaded once the piece exists, since a photo needs a piece to belong to.
+  const [photo, setPhoto] = useState<Blob | null>(null);
   const form = useForm<FurnitureFormValues>({
     resolver: zodResolver(FurnitureSchema, undefined, { raw: true }),
     defaultValues: {
@@ -129,11 +147,12 @@ export function LogFurnitureForm({
       clientPrice: '',
       customMarkup: false,
       customPrice: false,
-      excludeTrade: false,
       link: '',
       tags: '',
       notes: '',
       status: 'Pending',
+      room: '',
+      expectedOn: '',
     },
   });
   const { question, fields, body } = FURNITURE_STAGES[stage];
@@ -141,14 +160,25 @@ export function LogFurnitureForm({
 
   const save = form.handleSubmit((values) =>
     run(
-      () => addFurniture(project.id, values),
-      ({ id }) => {
-        const pricing = furniturePricing(typedPiece(values), project.markupBps);
+      async () => {
+        const added = await addFurniture(project.id, values);
+        if (!added.ok) return added;
+        // The piece is saved either way; a failed photo can be added from Edit.
+        const photoFailed = photo
+          ? !(await setFurniturePhoto(added.data.id, photoForm(photo))).ok
+          : false;
+        return { ok: true as const, data: { ...added.data, photoFailed } };
+      },
+      ({ id, photoFailed }) => {
+        const pricing = furniturePricing(typedPiece(values), project);
         onSaved({
           id,
           kind: 'furniture',
-          amountCents: pricing.priceCents,
-          summary: `${values.name}, at ${pricingLabel(pricing)}.`,
+          // What goes on the invoice: only the fee when the client paid trade.
+          amountCents: pricing.billedCents,
+          summary:
+            `${values.name}, at ${pricingLabel(pricing)}.` +
+            (photoFailed ? ' The photo did not upload; add it from Edit.' : ''),
         });
       }
     )
@@ -170,7 +200,7 @@ export function LogFurnitureForm({
         error={error}
         submitLabel={isLastStage ? 'Save' : 'Next'}
       >
-        {body(project)}
+        {body({ project, photo, setPhoto })}
       </LogFormFrame>
     </FormProvider>
   );

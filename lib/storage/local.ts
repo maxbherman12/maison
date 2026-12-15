@@ -7,6 +7,7 @@ import type { BlobContent, BlobStore } from './blob-store';
 
 const CONTENT_TYPES: Record<string, string> = {
   '.pdf': 'application/pdf',
+  '.jpg': 'image/jpeg',
 };
 
 const DEFAULT_CONTENT_TYPE = 'application/octet-stream';

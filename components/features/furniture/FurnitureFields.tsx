@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { centsToInput, dollarsToCents, formatMoney } from '@/lib/domain/money';
 import {
@@ -12,6 +12,7 @@ import {
   percentToBps,
   pricingLabel,
   type PricedPiece,
+  type ProjectPricing,
 } from '@/lib/domain/pricing';
 import { cn } from '@/lib/utils';
 import {
@@ -20,7 +21,7 @@ import {
   type FurnitureStatus,
 } from '@/lib/domain/furniture';
 import type { FurnitureFormValues } from '@/lib/validators/furniture';
-import { CheckboxField, TextAreaField, TextField } from '@/components/ui/form-field';
+import { TextAreaField, TextField } from '@/components/ui/form-field';
 
 /** All four stages at once, so choosing one is a single tap. */
 export function FurnitureStatusField() {
@@ -75,7 +76,7 @@ function typedNumber(value: string | undefined): number | null {
 
 type PriceValues = Pick<
   FurnitureFormValues,
-  'trade' | 'markup' | 'clientPrice' | 'customMarkup' | 'customPrice' | 'excludeTrade'
+  'trade' | 'markup' | 'clientPrice' | 'customMarkup' | 'customPrice'
 >;
 
 /** The piece as the form currently describes it, for live pricing. */
@@ -86,7 +87,8 @@ export function typedPiece(values: Partial<PriceValues>): PricedPiece {
     tradeCents: dollarsToCents(typedNumber(values.trade) ?? 0),
     markupBps: values.customMarkup && markup !== null ? percentToBps(markup) : null,
     clientPriceCents: values.customPrice && clientPrice !== null ? dollarsToCents(clientPrice) : null,
-    excludeTrade: values.excludeTrade ?? false,
+    // A pending piece follows the account on whether the client paid trade.
+    excludeTrade: null,
   };
 }
 
@@ -97,11 +99,12 @@ export function typedPiece(values: Partial<PriceValues>): PricedPiece {
  * default value back in counts as a reset.
  */
 export function FurniturePriceFields({
-  projectMarkupBps,
+  project,
 }: {
-  /** The project's markup, which an unchanged piece markup inherits. */
-  projectMarkupBps: number;
+  /** The project's markup, which an unchanged piece markup inherits, and the account's trade rule. */
+  project: ProjectPricing;
 }) {
+  const projectMarkupBps = project.markupBps;
   const {
     register,
     control,
@@ -111,15 +114,17 @@ export function FurniturePriceFields({
   } = useFormContext<FurnitureFormValues>();
   const values = useWatch({
     control,
-    name: ['trade', 'markup', 'clientPrice', 'customMarkup', 'customPrice', 'excludeTrade'],
+    name: ['trade', 'markup', 'clientPrice', 'customMarkup', 'customPrice'],
   });
-  const [trade, markup, clientPrice, customMarkup, customPrice, excludeTrade] = values;
-  const piece = typedPiece({ trade, markup, clientPrice, customMarkup, customPrice, excludeTrade });
-  const pricing = furniturePricing(piece, projectMarkupBps);
+  const [trade, markup, clientPrice, customMarkup, customPrice] = values;
+  const piece = typedPiece({ trade, markup, clientPrice, customMarkup, customPrice });
+  const pricing = furniturePricing(piece, project);
+  // Nothing to summarise until a price is typed: "Margin $0.00" says nothing.
+  const priced = typedNumber(trade) !== null || typedNumber(clientPrice) !== null;
 
   /** What trade plus markup comes to, ignoring any price typed over it. */
   const markupPrice = (current: PricedPiece) =>
-    furniturePriceCents({ ...current, clientPriceCents: null }, projectMarkupBps);
+    furniturePriceCents({ ...current, clientPriceCents: null }, project);
 
   // Called from input handlers, not an effect: a price the designer has not
   // taken over keeps following trade and markup as they type.
@@ -130,7 +135,7 @@ export function FurniturePriceFields({
       'clientPrice',
       getValues('trade').trim() === ''
         ? ''
-        : centsToInput(furniturePriceCents(current, projectMarkupBps))
+        : centsToInput(furniturePriceCents(current, project))
     );
   };
 
@@ -187,17 +192,17 @@ export function FurniturePriceFields({
           error={errors.clientPrice}
         />
       </div>
-      <CheckboxField
-        label="Exclude trade price"
-        hint="Check if the client paid the vendor"
-        {...register('excludeTrade')}
-      />
       <div className="flex flex-wrap items-center gap-x-3 text-label text-muted-foreground tabular-nums">
+        {/* Stays mounted, so screen readers hear the summary when it appears. */}
         <p aria-live="polite">
-          {piece.excludeTrade
-            ? `Bill ${formatMoney(pricing.billedCents)} fee only`
-            : `Margin ${formatMoney(marginCents(pricing.billedCents, pricing.costCents))}`}{' '}
-          · {pricingLabel(pricing)}
+          {priced && (
+            <>
+              {pricing.excludeTrade
+                ? `Bill ${formatMoney(pricing.billedCents)} fee only`
+                : `Margin ${formatMoney(marginCents(pricing.billedCents, pricing.costCents))}`}{' '}
+              · {pricingLabel(pricing)}
+            </>
+          )}
         </p>
         {customPrice ? (
           <ResetButton onClick={resetPrice}>
@@ -272,13 +277,55 @@ export function FurnitureExtraFields() {
   );
 }
 
+/**
+ * Where the piece goes and when it arrives. Rooms already used on the project
+ * are offered as suggestions, so the list groups cleanly.
+ */
+export function FurnitureDeliveryFields({ rooms }: { rooms: readonly string[] }) {
+  const {
+    register,
+    formState: { errors },
+  } = useFormContext<{ room: string; expectedOn: string }>();
+  const listId = useId();
+
+  return (
+    <div className="grid grid-cols-2 gap-4">
+      <TextField
+        label="Room"
+        list={listId}
+        autoComplete="off"
+        {...register('room')}
+        error={errors.room}
+      />
+      <datalist id={listId}>
+        {rooms.map((room) => (
+          <option key={room} value={room} />
+        ))}
+      </datalist>
+      <TextField
+        label="Expected delivery"
+        type="date"
+        {...register('expectedOn')}
+        error={errors.expectedOn}
+      />
+    </div>
+  );
+}
+
 /** Every field on one screen, for editing a piece. */
-export function FurnitureFields({ projectMarkupBps }: { projectMarkupBps: number }) {
+export function FurnitureFields({
+  project,
+  rooms,
+}: {
+  project: ProjectPricing;
+  rooms: readonly string[];
+}) {
   return (
     <>
       <FurniturePieceFields />
-      <FurniturePriceFields projectMarkupBps={projectMarkupBps} />
+      <FurniturePriceFields project={project} />
       <FurnitureStatusField />
+      <FurnitureDeliveryFields rooms={rooms} />
       <details>
         <summary className="flex min-h-8 cursor-pointer items-center text-label underline underline-offset-3">
           More details

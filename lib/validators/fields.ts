@@ -36,6 +36,12 @@ export const DateField = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date')
   .refine((value) => !Number.isNaN(Date.parse(value)), 'Enter a valid date');
 
+/** A date that may be left blank: '' saves as null. */
+export const OptionalDateField = z
+  .union([z.literal(''), DateField])
+  .default('')
+  .transform((value) => (value === '' ? null : value));
+
 function parseNumber(value: string): number {
   return value === '' ? Number.NaN : Number(value);
 }

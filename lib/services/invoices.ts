@@ -23,6 +23,7 @@ import { buildBillableItems, totalCents } from '@/lib/domain/billing';
 import { addDays } from '@/lib/domain/dates';
 import type { PaidInvoice } from '@/lib/domain/earnings';
 import { isUuid } from '@/lib/domain/ids';
+import { billableLine } from '@/lib/domain/invoice-lines';
 import { invoicePdfFilename } from '@/lib/domain/invoices';
 import { PAINTS } from '@/lib/domain/paints';
 import { invoiceIssuer } from '@/lib/domain/settings';
@@ -40,8 +41,8 @@ import { qualified } from './sql';
 
 const FIRST_INVOICE_NUMBER = 1042;
 
-// The storage key and owner never leave the server.
-const { pathname: _pathname, ownerId: _ownerId, ...publicColumns } =
+// The storage key and owner never leave the server; the style is retired.
+const { pathname: _pathname, ownerId: _ownerId, style: _style, ...publicColumns } =
   getTableColumns(invoices);
 
 const lineItemCount = sql<number>`(
@@ -59,6 +60,19 @@ const feesCents = sql<number>`coalesce((
   select sum(${qualified(invoiceLineItems.amountCents)}) from ${invoiceLineItems}
   where ${qualified(invoiceLineItems.invoiceId)} = ${qualified(invoices.id)} and ${qualified(invoiceLineItems.kind)} <> 'furniture'
 ), 0)`.mapWith(Number);
+
+export interface InvoiceExportRow {
+  number: number;
+  client: string;
+  project: string;
+  createdAt: Date;
+  sentAt: Date | null;
+  dueAt: Date | null;
+  paidAt: Date | null;
+  totalCents: number;
+  feesCents: number;
+  productProfitCents: number;
+}
 
 export class InvoiceService {
   constructor(
@@ -99,6 +113,26 @@ export class InvoiceService {
     );
   }
 
+  /** Every invoice with its fee and product split, for the CSV export. */
+  async exportRows(): Promise<InvoiceExportRow[]> {
+    return db
+      .select({
+        number: invoices.number,
+        client: invoices.clientName,
+        project: invoices.projectName,
+        createdAt: invoices.createdAt,
+        sentAt: invoices.sentAt,
+        dueAt: invoices.dueAt,
+        paidAt: invoices.paidAt,
+        totalCents: invoices.totalCents,
+        feesCents,
+        productProfitCents,
+      })
+      .from(invoices)
+      .where(eq(invoices.ownerId, this.ownerId))
+      .orderBy(asc(invoices.number));
+  }
+
   async get(id: string): Promise<InvoiceDetail | null> {
     if (!isUuid(id)) return null;
 
@@ -128,7 +162,10 @@ export class InvoiceService {
     const id = crypto.randomUUID();
     const pathname = `invoices/${this.ownerId}/${id}.pdf`;
     let uploaded = false;
-    const settings = await this.settings.get();
+    const [settings, excludeTrade] = await Promise.all([
+      this.settings.get(),
+      this.settings.excludesTrade(),
+    ]);
     const issuer = invoiceIssuer(settings, this.ownerName);
 
     try {
@@ -174,6 +211,7 @@ export class InvoiceService {
           charges: pendingCharges,
           furniture: pendingFurniture,
           markupBps: project.markupBps,
+          excludeTrade,
         });
         if (items.length !== itemIds.length) {
           throw new AppError(
@@ -200,7 +238,6 @@ export class InvoiceService {
           clientName: project.client,
           projectName: project.name,
           address: project.address,
-          style: settings.invoiceStyle,
           fromName: issuer.name,
           fromDetails: issuer.details,
           paymentNote: settings.paymentNote,
@@ -209,6 +246,8 @@ export class InvoiceService {
           createdAt,
         });
 
+        // Exactly what prints, so the invoice page never reads the source rows.
+        const lines = items.map(billableLine);
         await tx.insert(invoiceLineItems).values(
           items.map((item, position) => ({
             invoiceId: id,
@@ -217,6 +256,8 @@ export class InvoiceService {
             title: item.title,
             amountCents: item.amountCents,
             costCents: item.kind === 'furniture' ? item.costCents : null,
+            date: lines[position].date,
+            markupBps: lines[position].markupBps,
             position,
           }))
         );
@@ -227,30 +268,32 @@ export class InvoiceService {
             .set({ invoiceId: id })
             .where(inArray(charges.id, pendingCharges.map((row) => row.id)));
         }
-        // Freeze each piece's client price, so a later markup change cannot
-        // alter what an invoiced piece shows. The billed amount derives from
-        // it, trade, and exclude_trade, all locked from here on.
+        // Freeze each piece's client price and whether the client paid trade,
+        // so a later markup or account change cannot alter what an invoiced piece shows.
+        // The billed amount derives from these and trade, all locked from here on.
         for (const item of items) {
           if (item.kind !== 'furniture') continue;
           await tx
             .update(furnitureItems)
-            .set({ invoiceId: id, clientPriceCents: item.priceCents })
+            .set({
+              invoiceId: id,
+              clientPriceCents: item.priceCents,
+              excludeTrade: item.excludeTrade,
+            })
             .where(eq(furnitureItems.id, item.id));
         }
 
         const pdf = await renderInvoicePdf({
           number,
-          issuedAt: createdAt,
           clientName: project.client,
           projectName: project.name,
           address: project.address,
-          style: settings.invoiceStyle,
           from: issuer,
           paymentNote: settings.paymentNote,
-          accentColor: PAINTS[project.paint].color,
+          accentColor: PAINTS[project.paint].accent,
           totalCents: total,
           // Only what is printed: trade (costCents) never reaches the document.
-          lineItems: items.map(({ kind, title, amountCents }) => ({ kind, title, amountCents })),
+          lines,
         });
         await this.blobs.put(pathname, pdf, { contentType: 'application/pdf' });
         uploaded = true;

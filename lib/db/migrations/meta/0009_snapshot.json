@@ -1,5 +1,5 @@
 {
-  "id": "ffdf3b76-5b05-40b3-bfb7-ad10b9008b85",
+  "id": "e5410823-5cc6-439e-8528-1af02e9cf9dc",
   "prevId": "dbfb9eec-5787-4973-ba6a-e2f1cc729d5a",
   "version": "7",
   "dialect": "postgresql",
@@ -70,34 +70,6 @@
           "notNull": true,
           "default": "''"
         },
-        "overdue_alerts": {
-          "name": "overdue_alerts",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "unbilled_alerts": {
-          "name": "unbilled_alerts",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "unbilled_after_days": {
-          "name": "unbilled_after_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 30
-        },
-        "email_digest": {
-          "name": "email_digest",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
         "guide_seen_at": {
           "name": "guide_seen_at",
           "type": "timestamp with time zone",
@@ -135,10 +107,6 @@
         "account_settings_payment_terms_valid": {
           "name": "account_settings_payment_terms_valid",
           "value": "\"account_settings\".\"payment_terms_days\" between 0 and 365"
-        },
-        "account_settings_unbilled_after_days_valid": {
-          "name": "account_settings_unbilled_after_days_valid",
-          "value": "\"account_settings\".\"unbilled_after_days\" between 1 and 365"
         },
         "account_settings_hourly_rate_positive": {
           "name": "account_settings_hourly_rate_positive",
@@ -759,122 +727,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.notification_deliveries": {
-      "name": "notification_deliveries",
-      "schema": "",
-      "columns": {
-        "owner_id": {
-          "name": "owner_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "channel": {
-          "name": "channel",
-          "type": "notification_channel",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "delivered_at": {
-          "name": "delivered_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "notification_deliveries_owner_id_users_id_fk": {
-          "name": "notification_deliveries_owner_id_users_id_fk",
-          "tableFrom": "notification_deliveries",
-          "tableTo": "users",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "notification_deliveries_owner_id_key_channel_pk": {
-          "name": "notification_deliveries_owner_id_key_channel_pk",
-          "columns": [
-            "owner_id",
-            "key",
-            "channel"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.notification_dismissals": {
-      "name": "notification_dismissals",
-      "schema": "",
-      "columns": {
-        "owner_id": {
-          "name": "owner_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "notification_dismissals_owner_id_users_id_fk": {
-          "name": "notification_dismissals_owner_id_users_id_fk",
-          "tableFrom": "notification_dismissals",
-          "tableTo": "users",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "notification_dismissals_owner_id_key_pk": {
-          "name": "notification_dismissals_owner_id_key_pk",
-          "columns": [
-            "owner_id",
-            "key"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.projects": {
       "name": "projects",
       "schema": "",
@@ -1005,6 +857,65 @@
           "value": "\"projects\".\"markup_bps\" between 0 and 100000"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.timers": {
+      "name": "timers",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "timers_owner_id_users_id_fk": {
+          "name": "timers_owner_id_users_id_fk",
+          "tableFrom": "timers",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "timers_project_id_projects_id_fk": {
+          "name": "timers_project_id_projects_id_fk",
+          "tableFrom": "timers",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.account": {
@@ -1425,13 +1336,6 @@
         "gallery",
         "ledger",
         "atelier"
-      ]
-    },
-    "public.notification_channel": {
-      "name": "notification_channel",
-      "schema": "public",
-      "values": [
-        "email"
       ]
     },
     "public.paint": {

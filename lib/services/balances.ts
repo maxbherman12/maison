@@ -1,6 +1,6 @@
 import 'server-only';
 import { sql } from 'drizzle-orm';
-import { charges, furnitureItems, invoices, projects } from '@/lib/db/schema';
+import { accountSettings, charges, furnitureItems, invoices, projects } from '@/lib/db/schema';
 import { qualified } from './sql';
 
 /**
@@ -8,6 +8,15 @@ import { qualified } from './sql';
  * whose FROM is `projects`; every column is `qualified()` so the subqueries
  * cannot resolve against their own tables.
  */
+
+/**
+ * Whether the project's owner has clients pay vendors directly. Lives on the
+ * account, read here so pending pieces can follow it.
+ */
+export const accountExcludesTrade = sql<boolean>`coalesce((
+  select ${qualified(accountSettings.excludeTrade)} from ${accountSettings}
+  where ${qualified(accountSettings.ownerId)} = ${qualified(projects.ownerId)}
+), false)`;
 
 /** Everything on a project that has not been billed yet. */
 export const outstandingCents = sql<number>`(
@@ -21,7 +30,8 @@ export const outstandingCents = sql<number>`(
       (${qualified(furnitureItems.tradeCents)}::bigint
         * (10000 + coalesce(${qualified(furnitureItems.markupBps)}, ${qualified(projects.markupBps)}))
         + 5000) / 10000
-    ) - case when ${qualified(furnitureItems.excludeTrade)} then ${qualified(furnitureItems.tradeCents)} else 0 end, 0))
+    ) - case when coalesce(${qualified(furnitureItems.excludeTrade)}, ${accountExcludesTrade})
+      then ${qualified(furnitureItems.tradeCents)} else 0 end, 0))
     from ${furnitureItems}
     where ${qualified(furnitureItems.projectId)} = ${qualified(projects.id)} and ${qualified(furnitureItems.invoiceId)} is null
   ), 0)

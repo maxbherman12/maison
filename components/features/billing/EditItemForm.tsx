@@ -11,14 +11,19 @@ import {
 } from '@/lib/actions/charges';
 import {
   deleteFurniture,
-  moveFurniture,
   updateFurniture,
+  updateFurnitureDelivery,
 } from '@/lib/actions/furniture';
 import type { ActionResult } from '@/lib/actions/result';
 import { useAction } from '@/lib/actions/use-action';
-import type { FurnitureStatus } from '@/lib/domain/furniture';
 import { centsToInput, formatMoney } from '@/lib/domain/money';
-import { furniturePriceCents, furniturePricing, marginCents, markupToInput } from '@/lib/domain/pricing';
+import {
+  furniturePriceCents,
+  furniturePricing,
+  marginCents,
+  markupToInput,
+  type ProjectPricing,
+} from '@/lib/domain/pricing';
 import type { Charge, FurnitureItem } from '@/lib/domain/types';
 import {
   EditHoursSchema,
@@ -27,16 +32,20 @@ import {
   type FlatChargeFormValues,
 } from '@/lib/validators/charges';
 import {
+  FurnitureDeliverySchema,
   FurnitureSchema,
+  type FurnitureDeliveryFormValues,
   type FurnitureFormValues,
 } from '@/lib/validators/furniture';
 import { FlowBack, FlowBody, FlowFooter } from '@/components/layout/FlowPanel';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
+  FurnitureDeliveryFields,
   FurnitureFields,
   FurnitureStatusField,
 } from '@/components/features/furniture/FurnitureFields';
+import { ItemPhotoField } from '@/components/features/furniture/FurniturePhoto';
 import {
   ChargeAmountField,
   ChargeHoursField,
@@ -197,11 +206,20 @@ export function EditChargeForm({ charge, closeHref }: FormProps & { charge: Char
   );
 }
 
+/** What both furniture edit screens need besides the piece. */
+interface FurnitureFormProps extends FormProps {
+  item: FurnitureItem;
+  project: ProjectPricing;
+  /** Rooms already used on the project, suggested in the Room field. */
+  rooms: readonly string[];
+}
+
 export function EditFurnitureForm({
   item,
-  projectMarkupBps,
+  project,
+  rooms,
   closeHref,
-}: FormProps & { item: FurnitureItem; projectMarkupBps: number }) {
+}: FurnitureFormProps) {
   const router = useRouter();
   const { run, pending, error } = useAction();
   const form = useForm<FurnitureFormValues>({
@@ -211,15 +229,16 @@ export function EditFurnitureForm({
       vendor: item.vendor,
       retail: centsToInput(item.retailCents),
       trade: centsToInput(item.tradeCents),
-      markup: markupToInput(item.markupBps ?? projectMarkupBps),
-      clientPrice: centsToInput(furniturePriceCents(item, projectMarkupBps)),
+      markup: markupToInput(item.markupBps ?? project.markupBps),
+      clientPrice: centsToInput(furniturePriceCents(item, project)),
       customMarkup: item.markupBps !== null,
       customPrice: item.clientPriceCents !== null,
-      excludeTrade: item.excludeTrade,
       link: item.link,
       tags: item.tags.join(', '),
       notes: item.notes,
       status: item.status,
+      room: item.room,
+      expectedOn: item.expectedOn ?? '',
     },
   });
 
@@ -235,24 +254,34 @@ export function EditFurnitureForm({
         pending={pending}
         error={error}
       >
-        <FurnitureFields projectMarkupBps={projectMarkupBps} />
+        <ItemPhotoField itemId={item.id} photoVersion={item.photoVersion} />
+        <FurnitureFields project={project} rooms={rooms} />
       </EditFrame>
     </FormProvider>
   );
 }
 
-/** A piece already on an invoice: delivery continues, so only status can change. */
+/**
+ * A piece already on an invoice: its price is locked, but delivery continues,
+ * so its status, room, expected date, and photo can still change.
+ */
 export function InvoicedFurnitureForm({
   item,
-  projectMarkupBps,
+  project,
+  rooms,
   closeHref,
-}: FormProps & { item: FurnitureItem; projectMarkupBps: number }) {
-  // Invoicing froze the client price on the row, so this is what was billed.
-  const { billedCents, costCents } = furniturePricing(item, projectMarkupBps);
+}: FurnitureFormProps) {
+  // Invoicing froze the client price and excludeTrade on the row, so this is what was billed.
+  const { billedCents, costCents, excludeTrade } = furniturePricing(item, project);
   const router = useRouter();
   const { run, pending, error } = useAction();
-  const form = useForm<{ status: FurnitureStatus }>({
-    defaultValues: { status: item.status },
+  const form = useForm<FurnitureDeliveryFormValues>({
+    resolver: zodResolver(FurnitureDeliverySchema, undefined, { raw: true }),
+    defaultValues: {
+      status: item.status,
+      room: item.room,
+      expectedOn: item.expectedOn ?? '',
+    },
   });
 
   return (
@@ -260,8 +289,8 @@ export function InvoicedFurnitureForm({
       <EditFrame
         title={item.name}
         closeHref={closeHref}
-        onSubmit={form.handleSubmit(({ status }) =>
-          run(() => moveFurniture(item.id, status), () => router.push(closeHref))
+        onSubmit={form.handleSubmit((values) =>
+          run(() => updateFurnitureDelivery(item.id, values), () => router.push(closeHref))
         )}
         pending={pending}
         error={error}
@@ -270,16 +299,18 @@ export function InvoicedFurnitureForm({
           {[
             item.vendor,
             `Trade ${formatMoney(item.tradeCents)}`,
-            item.excludeTrade && 'Client paid trade',
+            excludeTrade && 'Client paid trade',
             `Billed ${formatMoney(billedCents)}`,
             `Margin ${formatMoney(marginCents(billedCents, costCents))}`,
           ]
             .filter(Boolean)
             .join(' · ')}
         </p>
+        <ItemPhotoField itemId={item.id} photoVersion={item.photoVersion} />
         <FurnitureStatusField />
+        <FurnitureDeliveryFields rooms={rooms} />
         <p className="text-label text-muted-foreground">
-          This piece is on an invoice, so only its status can change.
+          This piece is on an invoice, so its price can no longer change.
         </p>
       </EditFrame>
     </FormProvider>
